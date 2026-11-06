@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=PhantomOS System Monitor
+Comment=Monitor CPU, memory, processes, and system load
+Exec=phantomos-system-monitor
+Icon=utilities-system-monitor
+Terminal=false
+Type=Application
+Categories=System;Monitor;
+Keywords=phantomos;monitor;system;cpu;memory;process;

@@ -1,0 +1,256 @@
+#!/usr/bin/env python3
+#
+# phantomos-storage-monitor — PhantomOS Storage Monitor (Phase 6)
+#
+# Displays detailed storage information:
+#   - Disk usage by mount point (df output)
+#   - Block device details (lsblk: name, size, type, mountpoint)
+#   - Filesystem types
+#   - Read-only observation; no system state is modified
+#
+# Uses established Linux interfaces: df, /proc/mounts, lsblk, blkid.
+# No telemetry, no external connections.
+
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, GLib
+import subprocess
+import shlex
+import os
+
+
+def run_cmd(cmd):
+    """Run a command and return (returncode, stdout, stderr)."""
+    try:
+        p = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=5)
+        return p.returncode, p.stdout.strip(), p.stderr.strip()
+    except Exception as e:
+        return -1, "", str(e)
+
+
+def parse_df():
+    """Parse `df -h` output (excluding virtual filesystems).
+
+    Returns list of dicts: filesystem, size, used, avail, use%, mount.
+    """
+    rc, out, _ = run_cmd("df -h --output=source,size,used,avail,pcent,target")
+    entries = []
+    if rc != 0:
+        return entries
+    for line in out.splitlines()[1:]:  # skip header
+        parts = line.split()
+        if len(parts) < 6:
+            continue
+        source, size, used, avail, pcent, target = parts[:6]
+        # Skip virtual/pseudo filesystems
+        if source.startswith(("none", "tmpfs", "udev", "overlay", "squashfs")):
+            if target in ("/", "/run", "/dev", "/run/live/overlay",
+                          "/run/live/rootfs"):
+                continue
+            # Show real tmpfs mounts but mark them
+        entries.append({
+            "source": source,
+            "size": size,
+            "used": used,
+            "avail": avail,
+            "use": pcent,
+            "target": target,
+        })
+    return entries
+
+
+def parse_mounts():
+    """Parse /proc/mounts and return list of mount entries.
+
+    Returns list of dicts: device, mountpoint, fstype, options.
+    """
+    entries = []
+    try:
+        with open("/proc/mounts", "r") as f:
+            for line in f:
+                parts = line.split()
+                if len(parts) < 4:
+                    continue
+                entries.append({
+                    "device": parts[0],
+                    "mountpoint": parts[1],
+                    "fstype": parts[2],
+                    "options": parts[3],
+                })
+    except Exception:
+        pass
+    return entries
+
+
+def get_block_devices():
+    """Get block device details via lsblk.
+
+    Returns list of dicts: name, size, type, mountpoint, model.
+    """
+    rc, out, _ = run_cmd("lsblk -o NAME,SIZE,TYPE,MOUNTPOINT,MODEL --noheadings")
+    entries = []
+    if rc != 0:
+        return entries
+    for line in out.splitlines():
+        parts = line.split(None, 4)
+        if len(parts) < 4:
+            continue
+        entries.append({
+            "name": parts[0],
+            "size": parts[1],
+            "type": parts[2],
+            "mountpoint": parts[3] if parts[3] != "-" else "",
+            "model": parts[4] if len(parts) > 4 else "",
+        })
+    return entries
+
+
+def get_filesystem_types():
+    """Get filesystem type for mounted block devices via blkid.
+
+    Returns dict mapping device -> fstype.
+    """
+    rc, out, _ = run_cmd("blkid -o device -s TYPE")
+    fstypes = {}
+    if rc != 0:
+        return fstypes
+    for line in out.splitlines():
+        if "=" in line:
+            dev, typ = line.split("=", 1)
+            fstypes[dev.strip()] = typ.strip().strip('"')
+    return fstypes
+
+
+class StorageMonitorWindow(Gtk.Window):
+    def __init__(self):
+        Gtk.Window.__init__(self, title="PhantomOS Storage Monitor")
+        self.set_default_size(750, 550)
+        self.set_border_width(12)
+
+        vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.add(vbox)
+
+        header = Gtk.Label()
+        header.set_markup("<b>PhantomOS Storage Monitor</b>")
+        header.set_xalign(0)
+        vbox.pack_start(header, False, False, 0)
+
+        # Disk usage section
+        usage_frame = Gtk.Frame(label="Disk Usage (mount points)")
+        vbox.pack_start(usage_frame, False, False, 0)
+        usage_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        usage_box.set_border_width(12)
+        usage_frame.add(usage_box)
+
+        self.usage_view = Gtk.TextView()
+        self.usage_view.set_editable(False)
+        self.usage_view.set_cursor_visible(False)
+        self.usage_view.set_wrap_mode(Gtk.WrapMode.WORD)
+        sw1 = Gtk.ScrolledWindow()
+        sw1.set_hexpand(True)
+        sw1.set_vexpand(False)
+        sw1.set_size_request(-1, 150)
+        sw1.add(self.usage_view)
+        usage_box.pack_start(sw1, True, True, 0)
+
+        # Block devices section
+        blk_frame = Gtk.Frame(label="Block Devices")
+        vbox.pack_start(blk_frame, True, True, 0)
+        blk_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        blk_box.set_border_width(12)
+        blk_frame.add(blk_box)
+
+        self.blk_view = Gtk.TextView()
+        self.blk_view.set_editable(False)
+        self.blk_view.set_cursor_visible(False)
+        self.blk_view.set_wrap_mode(Gtk.WrapMode.WORD)
+        sw2 = Gtk.ScrolledWindow()
+        sw2.set_hexpand(True)
+        sw2.set_vexpand(True)
+        sw2.add(self.blk_view)
+        blk_box.pack_start(sw2, True, True, 0)
+
+        # Mounts section
+        mnt_frame = Gtk.Frame(label="Active Mounts (/proc/mounts)")
+        vbox.pack_start(mnt_frame, False, False, 0)
+        mnt_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        mnt_box.set_border_width(12)
+        mnt_frame.add(mnt_box)
+
+        self.mnt_view = Gtk.TextView()
+        self.mnt_view.set_editable(False)
+        self.mnt_view.set_cursor_visible(False)
+        self.mnt_view.set_wrap_mode(Gtk.WrapMode.WORD)
+        sw3 = Gtk.ScrolledWindow()
+        sw3.set_hexpand(True)
+        sw3.set_vexpand(False)
+        sw3.set_size_request(-1, 120)
+        sw3.add(self.mnt_view)
+        mnt_box.pack_start(sw3, True, True, 0)
+
+        # Refresh timer: update every 5 seconds
+        GLib.timeout_add_seconds(5, self._refresh_all)
+
+        self.show_all()
+        self._refresh_all()
+
+    def _refresh_all(self):
+        self._update_usage()
+        self._update_block_devices()
+        self._update_mounts()
+        return True
+
+    def _update_usage(self):
+        entries = parse_df()
+        lines = ["Filesystem     Size  Used Avail Use%  Mounted on"]
+        lines.append("-" * 60)
+        for e in entries:
+            lines.append(
+                f"{e['source']:<15} {e['size']:>5} {e['used']:>5} "
+                f"{e['avail']:>5} {e['use']:>4}  {e['target']}"
+            )
+        if not lines[2:]:
+            lines.append("(no mount points found)")
+        buf = self.usage_view.get_buffer()
+        buf.set_text("\n".join(lines))
+
+    def _update_block_devices(self):
+        entries = get_block_devices()
+        fstypes = get_filesystem_types()
+        lines = ["NAME     SIZE   TYPE   MOUNTPOINT       MODEL           FS TYPE"]
+        lines.append("-" * 75)
+        for e in entries:
+            model = e["model"][:15] if e["model"] else ""
+            fstype = fstypes.get(f"/dev/{e['name']}", "")
+            mount = e["mountpoint"] if e["mountpoint"] else ""
+            lines.append(
+                f"{e['name']:<9} {e['size']:>6} {e['type']:<6} "
+                f"{mount:<17} {model:<15} {fstype}"
+            )
+        if not lines[2:]:
+            lines.append("(no block devices found)")
+        buf = self.blk_view.get_buffer()
+        buf.set_text("\n".join(lines))
+
+    def _update_mounts(self):
+        entries = parse_mounts()
+        lines = ["Device                  Mount point       FS type   Options"]
+        lines.append("-" * 65)
+        for e in entries:
+            lines.append(
+                f"{e['device']:<23} {e['mountpoint']:<18} "
+                f"{e['fstype']:<10} {e['options']}"
+            )
+        if not lines[2:]:
+            lines.append("(no mounts found)")
+        buf = self.mnt_view.get_buffer()
+        buf.set_text("\n".join(lines))
+
+
+def main():
+    app = StorageMonitorWindow()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

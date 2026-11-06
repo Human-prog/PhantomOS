@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=PhantomOS Diagnostics
+Comment=System diagnostics: kernel, hardware, boot messages, services
+Exec=phantomos-diagnostics
+Icon=utilities-log-viewer
+Terminal=false
+Type=Application
+Categories=System;Monitor;Hardware;
+Keywords=phantomos;diagnostics;kernel;hardware;system;

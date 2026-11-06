@@ -2,7 +2,7 @@
 # test-boot.sh — Boot PhantomOS ISO in QEMU and capture serial output.
 set -uo pipefail
 
-ISO="/root/phantomos/build/images/phantomos-phase1.iso"
+ISO="${1:-/root/phantomos/build/images/phantomos-phase2.iso}"
 WORK="/tmp/po"
 SERIAL_LOG="/root/qemu-serial.log"
 MONITOR_LOG="/root/qemu-monitor.log"

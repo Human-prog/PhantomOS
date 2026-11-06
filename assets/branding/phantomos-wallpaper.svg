@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- PhantomOS Phase 2 wallpaper -->
+<!-- Original PhantomOS branding - not derived from any other OS -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <defs>
+    <linearGradient id="bgGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#0a0a12;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#1a1a2e;stop-opacity:1" />
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" style="stop-color:#4a4a8a;stop-opacity:0.35" />
+      <stop offset="100%" style="stop-color:#4a4a8a;stop-opacity:0" />
+    </radialGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1920" height="1080" fill="url(#bgGradient)" />
+
+  <!-- Central glow -->
+  <circle cx="960" cy="540" r="400" fill="url(#glow)" />
+
+  <!-- PhantomOS mark: stylized "P" as a portal -->
+  <circle cx="960" cy="540" r="90" fill="none" stroke="#6a6ac4" stroke-width="14" stroke-dasharray="60 20" />
+  <circle cx="960" cy="540" r="90" fill="none" stroke="#ffffff" stroke-width="3" opacity="0.6" />
+  <path d="M 960 450 L 960 630 M 1050 540 L 960 540" stroke="#8a8ae0" stroke-width="8" stroke-linecap="round" opacity="0.7" />
+
+  <!-- Subtle grid -->
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#2a2a3e" stroke-width="1" />
+    </pattern>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#grid)" opacity="0.15" />
+
+  <!-- PhantomOS wordmark -->
+  <text x="960" y="820" font-family="DejaVu Sans, sans-serif" font-size="34" font-weight="bold" fill="#e0e0f0" text-anchor="middle" letter-spacing="4">PHANTOMOS</text>
+  <text x="960" y="855" font-family="DejaVu Sans, sans-serif" font-size="16" fill="#8a8ac0" text-anchor="middle" letter-spacing="2">Portable Privacy-Focused Live Operating System</text>
+</svg>

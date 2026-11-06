@@ -1,0 +1,53 @@
+#!/bin/sh
+# Phase 2 chroot hook: configure PhantomOS desktop defaults (xfconf).
+#
+# Files installed by chroot_local_includes (copied automatically by live-build):
+#   - /usr/bin/phantomos-settings
+#   - /usr/share/applications/phantomos-settings.desktop
+#   - /usr/share/backgrounds/phantomos/phantomos-wallpaper.svg
+#
+# This hook configures XFCE defaults (wallpaper, window manager, panel)
+# via xfconf XML files in /etc/xdg/xfce4/.
+#
+# Security: no network connections, no writes outside the chroot,
+# all file modes are root-owned and non-world-writable.
+
+set -e
+
+# Create XFCE default desktop configuration directory
+install -d -m 0755 /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/
+
+# Default XFCE wallpaper setting (xfconf)
+cat > /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-desktop" version="1.0">
+  <property name="backdrop" type="empty">
+    <property name="screen0" type="empty">
+      <property name="monitor0" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="last-image" type="string" value="/usr/share/backgrounds/phantomos/phantomos-wallpaper.svg"/>
+          <property name="image-style" type="int" value="5"/>
+          <property name="color-style" type="int" value="0"/>
+          <property name="color1" type="string" value="#0a0a12"/>
+        </property>
+      </property>
+    </property>
+  </property>
+</channel>
+EOF
+
+# Default window manager theme
+cat > /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfwm4" version="1.0">
+  <property name="general" type="empty">
+    <property name="theme" type="string" value="Default"/>
+    <property name="show_app_name" type="bool" value="false"/>
+  </property>
+</channel>
+EOF
+
+# Ensure phantomos-settings is executable (Windows filesystem may not preserve exec bit)
+chmod 0755 /usr/bin/phantomos-settings 2>/dev/null || true
+
+exit 0

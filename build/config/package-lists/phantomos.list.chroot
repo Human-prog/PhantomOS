@@ -1,20 +1,29 @@
-# PhantomOS Phase 1 — minimal live system package list
+# PhantomOS live system package list
 #
-# These packages are installed into the live root filesystem.
-# Kept intentionally small for Phase 1: a bootable system with a functional terminal.
-# Additional packages (desktop, tools, managers) are added in later phases.
+# Phase 1: minimal bootable system with terminal.
+# Phase 2: adds the PhantomOS desktop environment (XFCE) and related tools.
+# Packages are grouped by function; each group is documented.
 
+# ---------------------------------------------------------------------------
 # Live-boot framework: finds the SquashFS, stacks the overlay, switches root.
+# Required for all phases.
+# ---------------------------------------------------------------------------
 live-boot
 initramfs-tools
 
+# ---------------------------------------------------------------------------
 # Kernel and boot support
+# Required for all phases.
+# ---------------------------------------------------------------------------
 linux-image-amd64
 grub-efi-amd64-bin
 grub-efi-amd64
 efibootmgr
 
+# ---------------------------------------------------------------------------
 # Base userspace
+# Required for all phases.
+# ---------------------------------------------------------------------------
 bash
 bash-completion
 dash
@@ -29,7 +38,10 @@ e2fsprogs
 ca-certificates
 debian-archive-keyring
 
+# ---------------------------------------------------------------------------
 # System utilities
+# Required for all phases.
+# ---------------------------------------------------------------------------
 systemd
 systemd-sysv
 dbus
@@ -41,6 +53,49 @@ tar
 wget
 curl
 
+# ---------------------------------------------------------------------------
 # Shell / terminal
-# Phase 1 boots to a shell; a graphical terminal emulator is added in Phase 2.
+# Phase 1: xterm (lightweight terminal emulator).
+# Phase 2: xfce4-terminal (graphical terminal for the desktop).
+# ---------------------------------------------------------------------------
 xterm
+xfce4-terminal
+
+# ---------------------------------------------------------------------------
+# Desktop environment (Phase 2)
+# XFCE: lightweight, stable, well-documented, highly customizable.
+# Provides: panel, window manager, session manager, settings.
+# ---------------------------------------------------------------------------
+xfce4
+xfce4-goodies
+xfce4-panel
+xfce4-session
+xfce4-settings
+xfconf
+xfwm4
+xfdesktop4
+thunar
+thunar-archive-plugin
+tumbler
+gtk2-engines-murrine
+gtk2-engines-pixbuf
+hicolor-icon-theme
+adwaita-icon-theme
+fonts-dejavu-core
+fonts-liberation
+network-manager
+network-manager-gnome
+policykit-1
+lightdm
+lightdm-gtk-greeter
+xdg-utils
+xdg-user-dirs
+
+# ---------------------------------------------------------------------------
+# PhantomOS-specific applications (Phase 2)
+# Python-based system tools: settings, storage, network, security viewers.
+# ---------------------------------------------------------------------------
+python3
+python3-gi
+python3-gi-cairo
+gir1.2-gtk-3.0

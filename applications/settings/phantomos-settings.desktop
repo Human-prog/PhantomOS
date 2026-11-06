@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=PhantomOS Settings
+Comment=PhantomOS storage, network, security, and power settings
+Exec=phantomos-settings
+Icon=preferences-system
+Terminal=false
+Type=Application
+Categories=System;Settings;
+Keywords=phantomos;settings;storage;network;security;power;

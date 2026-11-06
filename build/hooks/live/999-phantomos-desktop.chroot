@@ -7,6 +7,8 @@
 #   - /usr/share/backgrounds/phantomos/phantomos-wallpaper.svg
 #   - /usr/bin/phantomos-persistence
 #   - /usr/share/applications/phantomos-persistence.desktop
+#   - /usr/bin/phantomos-usb-monitor
+#   - /usr/share/applications/phantomos-usb-monitor.desktop
 #
 # This hook configures XFCE defaults (wallpaper, window manager, panel)
 # via xfconf XML files in /etc/xdg/xfce4/.
@@ -62,6 +64,7 @@ cat > /etc/xdg/xfce4/panel/default.xml <<'EOF'
         <value>thunar.desktop</value>
         <value>phantomos-settings.desktop</value>
         <value>phantomos-persistence.desktop</value>
+        <value>phantomos-usb-monitor.desktop</value>
       </property>
     </plugin>
     <plugin id="10" type="separator">
@@ -75,5 +78,6 @@ EOF
 # Ensure PhantomOS applications are executable (Windows filesystem may not preserve exec bit)
 chmod 0755 /usr/bin/phantomos-settings 2>/dev/null || true
 chmod 0755 /usr/bin/phantomos-persistence 2>/dev/null || true
+chmod 0755 /usr/bin/phantomos-usb-monitor 2>/dev/null || true
 
 exit 0

@@ -106,3 +106,12 @@ gir1.2-gtk-3.0
 # Persistence is optional and user-controlled — never enabled automatically.
 # ---------------------------------------------------------------------------
 cryptsetup
+
+# ---------------------------------------------------------------------------
+# USB removal monitor (Phase 4)
+# udev: kernel device event monitoring for USB removal detection.
+# libnotify: desktop notifications for removal alerts.
+# ---------------------------------------------------------------------------
+udev
+libnotify-bin
+gir1.2-notify-0.7

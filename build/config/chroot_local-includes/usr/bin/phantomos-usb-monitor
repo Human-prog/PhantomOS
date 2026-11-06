@@ -1,0 +1,312 @@
+#!/usr/bin/env python3
+#
+# phantomos-usb-monitor — PhantomOS USB Removal Monitor (Phase 4)
+#
+# Monitors the boot USB device and coordinates safe behavior when it becomes
+# unavailable. This is a safety and integrity mechanism, NOT a security
+# boundary.
+#
+# Safety limits (documented):
+#   - Not a reliable security boundary
+#   - Does not wipe/destroy the USB device on removal
+#   - Does not fall back to writing on a different disk
+#   - Best-effort detection; not every removal is guaranteed detected
+#
+# Privacy: no telemetry, no external connections, no logging of sensitive data.
+
+import gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("Notify", "0.7")
+from gi.repository import Gtk, GLib, Notify
+import subprocess
+import os
+import re
+import time
+import threading
+
+
+def run_cmd(cmd, timeout=5):
+    """Run a command and return (returncode, stdout, stderr)."""
+    try:
+        p = subprocess.run(cmd if isinstance(cmd, list) else cmd.split(),
+                           capture_output=True, text=True, timeout=timeout)
+        return p.returncode, p.stdout.strip(), p.stderr.strip()
+    except Exception as e:
+        return -1, "", str(e)
+
+
+def read_file(path):
+    """Read a single line from a file, returning '' on failure."""
+    try:
+        with open(path, "r") as f:
+            return f.read().strip()
+    except Exception:
+        return ""
+
+
+def identify_boot_device():
+    """Identify the boot device from live-boot sources."""
+    # Method 1: /run/live/medium mount point
+    rc, out, _ = run_cmd("mount | grep ' /run/live/medium ' | head -1")
+    if rc == 0 and out:
+        dev = out.split()[0]
+        return strip_partition(dev)
+
+    # Method 2: root filesystem device
+    rc, out, _ = run_cmd("mount | grep ' on / type ' | head -1")
+    if rc == 0 and out:
+        dev = out.split()[0]
+        return strip_partition(dev)
+
+    # Method 3: /proc/cmdline boot parameter
+    cmdline = read_file("/proc/cmdline")
+    for token in cmdline.split():
+        if token.startswith("boot="):
+            # boot=live tells us it's a live system; the medium is the USB
+            pass
+
+    return None
+
+
+def strip_partition(dev):
+    """Strip partition number to get the parent device."""
+    # /dev/sdb1 -> /dev/sdb, /dev/nvme0n1p1 -> /dev/nvme0n1
+    m = re.match(r"(/dev/\D+?)\d+$", dev)
+    if m:
+        return m.group(1)
+    m = re.match(r"(/dev/\d+.*)", dev)
+    if m:
+        return m.group(1)
+    return dev
+
+
+def device_exists(dev):
+    """Check if a block device node still exists."""
+    return os.path.exists(dev)
+
+
+def device_syspath_exists(dev):
+    """Check if the device's sysfs path still exists."""
+    basename = os.path.basename(dev)
+    return os.path.exists(f"/sys/block/{basename}")
+
+
+def check_device_health(dev):
+    """Check if the device is still responsive. Returns (ok, reason)."""
+    if not device_exists(dev):
+        return False, "device node missing"
+    if not device_syspath_exists(dev):
+        return False, "sysfs entry missing"
+    # Try a simple read-only stat on the device
+    try:
+        st = os.stat(dev)
+        if st.st_rdev == 0:
+            return False, "device not ready"
+    except OSError:
+        return False, "cannot stat device"
+    return True, "ok"
+
+
+class UsbMonitorWindow(Gtk.Window):
+    def __init__(self):
+        Gtk.Window.__init__(self, title="PhantomOS USB Monitor")
+        self.set_default_size(600, 400)
+        self.set_border_width(12)
+
+        Notify.init("PhantomOS")
+
+        self.boot_device = identify_boot_device()
+        self.monitoring = True
+        self.alert_shown = False
+
+        # Main layout
+        vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.add(vbox)
+
+        # Boot device info
+        info_frame = Gtk.Frame(label="Boot Device")
+        vbox.pack_start(info_frame, False, False, 0)
+        info_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        info_box.set_border_width(12)
+        info_frame.add(info_box)
+
+        self.device_label = Gtk.Label()
+        self.device_label.set_xalign(0)
+        info_box.pack_start(self.device_label, False, False, 0)
+
+        self.status_label = Gtk.Label()
+        self.status_label.set_xalign(0)
+        info_box.pack_start(self.status_label, False, False, 0)
+
+        # Health status
+        health_frame = Gtk.Frame(label="Device Health")
+        vbox.pack_start(health_frame, False, False, 0)
+        health_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        health_box.set_border_width(12)
+        health_frame.add(health_box)
+
+        self.health_label = Gtk.Label()
+        self.health_label.set_xalign(0)
+        health_box.pack_start(self.health_label, False, False, 0)
+
+        # Event log
+        log_frame = Gtk.Frame(label="Events")
+        vbox.pack_start(log_frame, True, True, 0)
+        log_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        log_box.set_border_width(12)
+        log_frame.add(log_box)
+
+        self.log_view = Gtk.TextView()
+        self.log_view.set_editable(False)
+        self.log_view.set_cursor_visible(False)
+        self.log_view.set_wrap_mode(Gtk.WrapMode.WORD)
+        sw = Gtk.ScrolledWindow()
+        sw.set_hexpand(True)
+        sw.set_vexpand(True)
+        sw.add(self.log_view)
+        log_box.pack_start(sw, True, True, 0)
+
+        # Controls
+        btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        btn_box.set_halign(Gtk.Align.START)
+        vbox.pack_start(btn_box, False, False, 0)
+
+        btn_refresh = Gtk.Button(label="Refresh")
+        btn_refresh.connect("clicked", lambda b: self._refresh_all())
+        btn_box.pack_start(btn_refresh, False, False, 0)
+
+        btn_sync = Gtk.Button(label="Sync Filesystems")
+        btn_sync.connect("clicked", lambda b: self._sync_filesystems())
+        btn_box.pack_start(btn_sync, False, False, 0)
+
+        self.show_all()
+        self._refresh_all()
+
+        # Start monitoring thread (polling fallback every 5 seconds)
+        self._monitor_thread = threading.Thread(target=self._monitor_loop, daemon=True)
+        self._monitor_thread.start()
+
+    # ------------------------------------------------------------------
+    # Refresh / status
+    # ------------------------------------------------------------------
+    def _refresh_all(self):
+        GLib.idle_add(self._do_refresh)
+
+    def _do_refresh(self):
+        if self.boot_device:
+            self.device_label.set_text(f"Boot device: {self.boot_device}")
+            ok, reason = check_device_health(self.boot_device)
+            if ok:
+                self.status_label.set_markup(
+                    "<b><span color='green'>Boot device: OK</span></b>"
+                )
+                self.health_label.set_text(f"Health: {reason}")
+                self.alert_shown = False
+            else:
+                self.status_label.set_markup(
+                    "<b><span color='red'>Boot device: UNAVAILABLE</span></b>"
+                )
+                self.health_label.set_text(f"Reason: {reason}")
+                self._handle_device_unavailable(reason)
+        else:
+            self.device_label.set_text("Boot device: unknown")
+            self.status_label.set_markup(
+                "<b><span color='orange'>Boot device: not identified</span></b>"
+            )
+            self.health_label.set_text("Health: cannot identify boot device")
+        self._log(f"Refresh: device={self.boot_device}")
+        return False  # do not repeat
+
+    def _log(self, message):
+        buf = self.log_view.get_buffer()
+        end = buf.get_end_iter()
+        buf.insert(end, f"[{time.strftime('%H:%M:%S')}] {message}\n")
+
+    def _sync_filesystems(self):
+        run_cmd("sync")
+        self._log("Filesystems synced")
+        dialog = Gtk.MessageDialog(
+            parent=self, flags=0, message_type=Gtk.MessageType.INFO,
+            buttons=Gtk.ButtonsType.OK, text="Filesystems synced"
+        )
+        dialog.run()
+        dialog.destroy()
+
+    # ------------------------------------------------------------------
+    # Device unavailable handling
+    # ------------------------------------------------------------------
+    def _handle_device_unavailable(self, reason):
+        if self.alert_shown:
+            return  # already alerted
+        self.alert_shown = True
+
+        self._log(f"DEVICE UNAVAILABLE: {reason}")
+
+        # Desktop notification
+        try:
+            n = Notify.Notification.new(
+                "PhantomOS USB Monitor",
+                f"Boot device {self.boot_device or 'unknown'} is unavailable: {reason}\n"
+                "Stopping writes and preparing safe shutdown.",
+                "dialog-warning"
+            )
+            n.show()
+        except Exception:
+            pass
+
+        # Stop writes: sync filesystems
+        run_cmd("sync")
+        self._log("Filesystems synced due to device unavailability")
+
+        # Remount root read-only if possible (best-effort)
+        run_cmd("mount -o remount,ro / 2>/dev/null || true")
+        self._log("Attempted remount of root read-only")
+
+        # Show safe shutdown dialog
+        dialog = Gtk.MessageDialog(
+            parent=self,
+            flags=0,
+            message_type=Gtk.MessageType.ERROR,
+            buttons=Gtk.ButtonsType.OK,
+            text="Boot Device Unavailable",
+        )
+        dialog.format_secondary_text(
+            f"The boot device ({self.boot_device or 'unknown'}) is no longer "
+            f"available ({reason}).\n\n"
+            "PhantomOS has stopped writes and synced filesystems.\n"
+            "The system will shut down safely. Do not write to any other disk.\n"
+            "PhantomOS never wipes or destroys the USB device."
+        )
+        response = dialog.run()
+        dialog.destroy()
+
+        if response == Gtk.ResponseType.OK:
+            # Safe shutdown
+            self._log("Initiating safe shutdown")
+            subprocess.Popen(["systemctl", "poweroff"])
+
+    # ------------------------------------------------------------------
+    # Monitoring loop (polling fallback)
+    # ------------------------------------------------------------------
+    def _monitor_loop(self):
+        while self.monitoring:
+            if self.boot_device:
+                ok, reason = check_device_health(self.boot_device)
+                if not ok:
+                    GLib.idle_add(self._handle_device_unavailable, reason)
+                    self.monitoring = False
+                    break
+            time.sleep(5)
+
+    def destroy(self, *args):
+        self.monitoring = False
+        Gtk.main_quit()
+
+
+def main():
+    app = UsbMonitorWindow()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=PhantomOS USB Monitor
+Comment=Monitor boot USB device and coordinate safe removal
+Exec=phantomos-usb-monitor
+Icon=drive-removable-media
+Terminal=false
+Type=Application
+Categories=System;Settings;Storage;
+Keywords=phantomos;usb;monitor;removal;storage;

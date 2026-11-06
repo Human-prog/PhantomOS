@@ -27,6 +27,7 @@ kbd
 console-setup
 e2fsprogs
 ca-certificates
+debian-archive-keyring
 
 # System utilities
 systemd

@@ -17,7 +17,7 @@ set -euo pipefail
 # Configuration
 # ---------------------------------------------------------------------------
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
+PROJECT_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 CONFIG_DIR="${PROJECT_ROOT}/build/config"
 OUTPUT_DIR="${PROJECT_ROOT}/build/images"
 ISO_NAME="${1:-phantomos.iso}"
@@ -31,7 +31,9 @@ ISO_PATH="${OUTPUT_DIR}/${ISO_NAME}"
 #   - ISO 9660 + El Torito + EFI boot image
 LB_OPTS=(
     --bootloaders grub-efi
+    --distribution bookworm
     --linux-flavours amd64
+    --mirror-chroot-security "http://security.debian.org/"
     --archive-areas "main contrib non-free non-free-firmware"
     --debian-installer live
     --iso-application "PhantomOS"

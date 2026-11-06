@@ -1,0 +1,25 @@
+#!/bin/sh
+# PhantomOS chroot hook: force clean Debian apt sources in the live rootfs.
+#
+# When live-build runs on an Ubuntu host it can copy host apt configuration
+# (e.g. security.ubuntu.com, ubuntu-keyring references) into the chroot.
+# PhantomOS is built from Debian bookworm, so the chroot must use only the
+# Debian mirrors. This hook runs during lb_chroot to ensure that.
+#
+# Security: only official Debian mirrors are used; no Ubuntu or third-party
+# sources are introduced into the live image.
+
+set -e
+
+cat > /etc/apt/sources.list <<'EOF'
+deb http://deb.debian.org/debian/ bookworm main contrib non-free non-free-firmware
+deb http://security.debian.org/ bookworm-security main contrib non-free non-free-firmware
+deb http://deb.debian.org/debian/ bookworm-updates main contrib non-free non-free-firmware
+EOF
+
+# Remove any host-inherited third-party source lists.
+rm -f /etc/apt/sources.list.d/*.list 2>/dev/null || true
+
+apt-get update
+
+exit 0

@@ -115,3 +115,11 @@ cryptsetup
 udev
 libnotify-bin
 gir1.2-notify-0.7
+
+# ---------------------------------------------------------------------------
+# Firewall (Phase 5)
+# nftables: packet filtering firewall. Default policy denies inbound
+# connections; outbound is user-controlled. Rules are not applied
+# automatically — the user configures them via the settings app.
+# ---------------------------------------------------------------------------
+nftables

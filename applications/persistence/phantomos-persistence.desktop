@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=PhantomOS Persistence
+Comment=Manage optional encrypted persistent storage
+Exec=phantomos-persistence
+Icon=drive-harddisk
+Terminal=false
+Type=Application
+Categories=System;Settings;Storage;
+Keywords=phantomos;persistence;storage;encryption;luks;

@@ -5,6 +5,8 @@
 #   - /usr/bin/phantomos-settings
 #   - /usr/share/applications/phantomos-settings.desktop
 #   - /usr/share/backgrounds/phantomos/phantomos-wallpaper.svg
+#   - /usr/bin/phantomos-persistence
+#   - /usr/share/applications/phantomos-persistence.desktop
 #
 # This hook configures XFCE defaults (wallpaper, window manager, panel)
 # via xfconf XML files in /etc/xdg/xfce4/.
@@ -47,7 +49,31 @@ cat > /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml <<'EOF'
 </channel>
 EOF
 
-# Ensure phantomos-settings is executable (Windows filesystem may not preserve exec bit)
+# Default panel layout (launcher with PhantomOS apps)
+install -d -m 0755 /etc/xdg/xfce4/panel
+cat > /etc/xdg/xfce4/panel/default.xml <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<panel>
+  <plugins>
+    <plugin id="1" type="launcher">
+      <property name="items" type="array">
+        <value>xfce4-applications-menu.desktop</value>
+        <value>xfce4-terminal.desktop</value>
+        <value>thunar.desktop</value>
+        <value>phantomos-settings.desktop</value>
+        <value>phantomos-persistence.desktop</value>
+      </property>
+    </plugin>
+    <plugin id="10" type="separator">
+      <property name="expand" type="bool" value="true"/>
+      <property name="style" type="int" value="0"/>
+    </plugin>
+  </plugins>
+</panel>
+EOF
+
+# Ensure PhantomOS applications are executable (Windows filesystem may not preserve exec bit)
 chmod 0755 /usr/bin/phantomos-settings 2>/dev/null || true
+chmod 0755 /usr/bin/phantomos-persistence 2>/dev/null || true
 
 exit 0

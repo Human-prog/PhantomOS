@@ -1,0 +1,23 @@
+#!/bin/sh
+# PhantomOS Phase 1 chroot hook.
+# Runs inside the live-build chroot during image construction.
+#
+# Purpose: set up the live user account and basic runtime configuration.
+# Security: the live user has passwordless sudo for convenience in Phase 1;
+#           this is revisited in Phase 5 (security hardening).
+#           root account is locked (no password) by live-boot defaults.
+
+set -e
+
+# Create the default live user 'phantomos' with passwordless sudo.
+if ! id phantomos >/dev/null 2>&1; then
+    useradd -m -s /bin/bash phantomos
+    echo 'phantomos ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/phantomos-live
+    chmod 0440 /etc/sudoers.d/phantomos-live
+fi
+
+# Ensure /etc/resolv.conf is managed by the live system (no static host leak).
+# Network is user-controlled; no automatic DNS from the host.
+: > /etc/resolv.conf || true
+
+exit 0

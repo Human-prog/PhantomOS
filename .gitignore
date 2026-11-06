@@ -1,0 +1,51 @@
+# PhantomOS - generated build artifacts and large binaries (never commit these)
+
+# Build output
+build/*.iso
+build/*.img
+build/*.tar
+build/live-image*
+build/binary*
+build/chroot*
+build/stage*
+build/tmp/
+
+# Live-build generated trees
+config/bootstrap/
+config/chroot/
+config/source/
+config/binary/
+config/binary_*/
+
+# Disk images and virtual machine disks
+*.qcow2
+*.vdi
+*.vmdk
+*.raw
+*.img
+*.iso
+
+# Logs
+*.log
+logs/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.env
+.venv/
+venv/
+
+# Editor / OS
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Releases - built artifacts only, not committed
+releases/*.iso
+releases/*.img
+releases/*.sha256

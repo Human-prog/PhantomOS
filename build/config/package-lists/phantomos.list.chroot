@@ -1,0 +1,45 @@
+# PhantomOS Phase 1 — minimal live system package list
+#
+# These packages are installed into the live root filesystem.
+# Kept intentionally small for Phase 1: a bootable system with a functional terminal.
+# Additional packages (desktop, tools, managers) are added in later phases.
+
+# Live-boot framework: finds the SquashFS, stacks the overlay, switches root.
+live-boot
+initramfs-tools
+
+# Kernel and boot support
+linux-image-amd64
+grub-efi-amd64-bin
+grub-efi-amd64
+efibootmgr
+
+# Base userspace
+bash
+bash-completion
+dash
+sudo
+vim
+less
+procps
+iproute2
+kbd
+console-setup
+e2fsprogs
+ca-certificates
+
+# System utilities
+systemd
+systemd-sysv
+dbus
+util-linux
+lsb-release
+file
+gzip
+tar
+wget
+curl
+
+# Shell / terminal
+# Phase 1 boots to a shell; a graphical terminal emulator is added in Phase 2.
+xterm

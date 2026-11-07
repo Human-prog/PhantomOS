@@ -17,7 +17,9 @@
 #   - /usr/share/applications/phantomos-usb-device-monitor.desktop
 #   - /usr/bin/phantomos-diagnostics
 #   - /usr/share/applications/phantomos-diagnostics.desktop
-#
+#   - /usr/bin/phantomos-ai
+#   - /usr/share/applications/phantomos-ai.desktop
+# 
 # This hook configures XFCE defaults (wallpaper, window manager, panel)
 # via xfconf XML files in /etc/xdg/xfce4/.
 #
@@ -77,6 +79,7 @@ cat > /etc/xdg/xfce4/panel/default.xml <<'EOF'
         <value>phantomos-storage-monitor.desktop</value>
         <value>phantomos-usb-device-monitor.desktop</value>
         <value>phantomos-diagnostics.desktop</value>
+        <value>phantomos-ai.desktop</value>
       </property>
     </plugin>
     <plugin id="10" type="separator">
@@ -95,5 +98,6 @@ chmod 0755 /usr/bin/phantomos-system-monitor 2>/dev/null || true
 chmod 0755 /usr/bin/phantomos-storage-monitor 2>/dev/null || true
 chmod 0755 /usr/bin/phantomos-usb-device-monitor 2>/dev/null || true
 chmod 0755 /usr/bin/phantomos-diagnostics 2>/dev/null || true
+chmod 0755 /usr/bin/phantomos-ai 2>/dev/null || true
 
 exit 0

@@ -26,11 +26,12 @@ import re
 # Helpers
 # ---------------------------------------------------------------------------
 
-def run_cmd(cmd, timeout=30):
+def run_cmd(cmd, timeout=30, input_data=None):
     try:
         p = subprocess.run(
             cmd if isinstance(cmd, list) else shlex.split(cmd),
             capture_output=True, text=True, timeout=timeout,
+            input=input_data,
         )
         return p.returncode, p.stdout.strip(), p.stderr.strip()
     except Exception as e:
@@ -46,15 +47,17 @@ def read_file(path):
 
 
 def identify_boot_device():
-    rc, out, _ = run_cmd("mount | grep ' /run/live/medium ' | head -1")
+    rc, out, _ = run_cmd("mount")
     if rc == 0 and out:
-        dev = out.split()[0]
-        m = re.match(r"(/dev/\D+?)\d+$", dev)
-        if m:
-            return m.group(1)
-        m = re.match(r"(/dev/\d+.*)", dev)
-        if m:
-            return m.group(1)
+        for line in out.splitlines():
+            if " /run/live/medium " in line:
+                dev = line.split()[0]
+                m = re.match(r"(/dev/\D+?)\d+$", dev)
+                if m:
+                    return m.group(1)
+                m = re.match(r"(/dev/\d+.*)", dev)
+                if m:
+                    return m.group(1)
     return None
 
 
@@ -134,34 +137,9 @@ class PersistenceWizard(Gtk.Window):
     # ------------------------------------------------------------------
     # Page management
     # ------------------------------------------------------------------
-    def _show_page(self, index):
-        for child in self.content.get_children():
-            self.content.remove(child)
-
-        self.content.pack_start(self.pages[index], True, True, 0)
-        self.content.show_all()
-
-        self.current_page = index
-        self.btn_back.set_sensitive(index > 0)
-        self.btn_next.set_sensitive(True)
-
-        titles = [
-            "Welcome",
-            "Select Boot Device",
-            "Set Encryption Passphrase",
-            "Select Directories to Persist",
-            "Confirm Setup",
-            "Complete",
-        ]
-        self.header.set_markup(f"<span size='large' weight='bold'>{titles[index]}</span>")
-
     def _prev_page(self):
         if self.current_page > 0:
             self._show_page(self.current_page - 1)
-
-    def _next_page(self):
-        if self.current_page < len(self.pages) - 1:
-            self._show_page(self.current_page + 1)
 
     def _on_delete(self, *args):
         dialog = Gtk.MessageDialog(
@@ -492,9 +470,9 @@ class PersistenceWizard(Gtk.Window):
         # Step 1: Format as LUKS2
         self.status.set_markup("<span color='orange'>Formatting as LUKS2...</span>")
         rc, out, err = run_cmd(
-            f"echo -n '{passphrase}' | cryptsetup luksFormat --type luks2 "
-            f"--key-file=- {target_part}",
+            ["cryptsetup", "luksFormat", "--type", "luks2", "--key-file=-", target_part],
             timeout=60,
+            input_data=passphrase,
         )
         if rc != 0:
             self._show_error(f"LUKS format failed: {err}")
@@ -503,9 +481,9 @@ class PersistenceWizard(Gtk.Window):
         # Step 2: Open LUKS device
         self.status.set_markup("<span color='orange'>Opening LUKS device...</span>")
         rc, out, err = run_cmd(
-            f"echo -n '{passphrase}' | cryptsetup open --key-file=- "
-            f"{target_part} phantomos-persistence",
+            ["cryptsetup", "open", "--key-file=-", target_part, "phantomos-persistence"],
             timeout=30,
+            input_data=passphrase,
         )
         if rc != 0:
             self._show_error(f"LUKS open failed: {err}")

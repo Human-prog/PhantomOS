@@ -113,7 +113,7 @@ chmod 0755 /usr/bin/phantomos-firstboot-password 2>/dev/null || true
 # Install AppArmor profiles (already in place via chroot_local-includes)
 # Make them readable and validate syntax
 for profile in /etc/apparmor.d/phantomos-*; do
-    if [[ -f "$profile" ]]; then
+    if [ -f "$profile" ]; then
         chmod 0644 "$profile" 2>/dev/null || true
         apparmor_parser -N "$profile" 2>/dev/null || true
     fi

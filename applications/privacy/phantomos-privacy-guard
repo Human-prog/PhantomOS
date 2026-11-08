@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+#
+# phantomos-privacy-guard — PhantomOS Zero-Logging Privacy Guard
+#
+# Enforces PhantomOS's absolute no-data-logging policy.
+# No telemetry, no disk logs, no sensitive data written anywhere.
+#
+# Security model compliance:
+#   - No logging to disk (all logs in RAM only, lost on shutdown)
+#   - No telemetry, no analytics, no tracking
+#   - No external connections for logging purposes
+#   - No logging of passwords, tokens, file contents, or PII
+#
+# This module can be run at boot or on-demand to audit the system
+# for any logging activity and block it.
+
+import os
+import sys
+import stat
+
+
+# ---------------------------------------------------------------------------
+# Forbidden logging paths — these must never be written to
+# ---------------------------------------------------------------------------
+
+FORBIDDEN_LOG_PATHS = [
+    # System logs (disk-backed)
+    "/var/log/",
+    "/var/log/syslog",
+    "/var/log/messages",
+    "/var/log/auth.log",
+    "/var/log/kern.log",
+    "/var/log/daemon.log",
+    "/var/log/user.log",
+    "/var/log/debug",
+    # Journal persistent storage
+    "/var/log/journal/",
+    # Application logs
+    "/var/log/phantomos*",
+    "/tmp/phantomos*.log",
+    # Shell history (can contain sensitive commands)
+    "/home/phantomos/.bash_history",
+    "/root/.bash_history",
+]
+
+
+# ---------------------------------------------------------------------------
+# Audit: check for any forbidden log files on disk
+# ---------------------------------------------------------------------------
+
+def audit_disk_logs() -> dict:
+    """
+    Scan the filesystem for forbidden log files.
+
+    Returns a dict with:
+        {"found": [paths], "clean": bool}
+    """
+    found = []
+
+    for path in FORBIDDEN_LOG_PATHS:
+        if os.path.exists(path):
+            found.append(path)
+
+    # Also check for any .log files in common user locations
+    user_log_locations = [
+        "/home/phantomos/",
+        "/root/",
+        "/tmp/",
+        "/var/tmp/",
+    ]
+    for loc in user_log_locations:
+        if os.path.isdir(loc):
+            try:
+                for entry in os.listdir(loc):
+                    if entry.endswith(".log") or entry.endswith(".log."):
+                        found.append(os.path.join(loc, entry))
+            except OSError:
+                pass
+
+    return {"found": found, "clean": len(found) == 0}
+
+
+# ---------------------------------------------------------------------------
+# Enforcement: remove any forbidden log files found
+# ---------------------------------------------------------------------------
+
+def enforce_no_logging(dry_run: bool = True) -> dict:
+    """
+    Enforce zero data logging by removing forbidden log files.
+
+    Args:
+        dry_run: If True, only report what would be removed (don't delete).
+
+    Returns:
+        dict with "removed", "would_remove", "errors"
+    """
+    result = {"removed": [], "would_remove": [], "errors": []}
+
+    audit = audit_disk_logs()
+    for path in audit["found"]:
+        if dry_run:
+            result["would_remove"].append(path)
+        else:
+            try:
+                if os.path.isfile(path):
+                    os.remove(path)
+                    result["removed"].append(path)
+                elif os.path.isdir(path):
+                    # Don't delete directories, just report them
+                    result["would_remove"].append(f"{path} (directory)")
+            except OSError as e:
+                result["errors"].append(f"{path}: {e}")
+
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Check running processes for logging daemons
+# ---------------------------------------------------------------------------
+
+def check_logging_daemons() -> dict:
+    """
+    Check for running logging daemons that could write to disk.
+
+    Returns dict with daemon names and PIDs.
+    """
+    daemons = ["rsyslog", "syslogd", "systemd-journald", "syslog-ng"]
+    found = []
+
+    try:
+        for pid_dir in os.listdir("/proc"):
+            if not pid_dir.isdigit():
+                continue
+            try:
+                cmdline_path = f"/proc/{pid_dir}/cmdline"
+                with open(cmdline_path, "rb") as f:
+                    cmdline = f.read().decode("utf-8", errors="replace")
+                for daemon in daemons:
+                    if daemon in cmdline:
+                        found.append({"daemon": daemon, "pid": int(pid_dir)})
+            except (OSError, ValueError):
+                continue
+    except OSError:
+        pass
+
+    return {"daemons": found, "count": len(found)}
+
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+def main():
+    print("============================================")
+    print("  PhantomOS Privacy Guard — Zero Logging")
+    print("============================================")
+    print()
+
+    # 1. Audit disk logs
+    print("[1/3] Auditing disk for log files...")
+    audit = audit_disk_logs()
+    if audit["clean"]:
+        print("   PASS: No forbidden log files found on disk")
+    else:
+        print(f"   WARN: Found {len(audit['found'])} forbidden log paths:")
+        for p in audit["found"]:
+            print(f"      - {p}")
+
+    # 2. Check logging daemons
+    print()
+    print("[2/3] Checking for logging daemons...")
+    daemon_check = check_logging_daemons()
+    if daemon_check["count"] == 0:
+        print("   PASS: No logging daemons running")
+    else:
+        print(f"   WARN: Found {daemon_check['count']} logging daemon(s):")
+        for d in daemon_check["daemons"]:
+            print(f"      - {d['daemon']} (PID {d['pid']})")
+
+    # 3. Enforce (dry run by default)
+    print()
+    print("[3/3] Enforcement check (dry run)...")
+    enforcement = enforce_no_logging(dry_run=True)
+    if enforcement["would_remove"]:
+        print(f"   Would remove {len(enforcement['would_remove'])} items:")
+        for p in enforcement["would_remove"]:
+            print(f"      - {p}")
+    else:
+        print("   PASS: Nothing to remove — system is clean")
+
+    print()
+    print("============================================")
+    if audit["clean"] and daemon_check["count"] == 0:
+        print("  PRIVACY STATUS: CLEAN — Zero data logging")
+        return 0
+    else:
+        print("  PRIVACY STATUS: ISSUES FOUND — Review above")
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+#
+# phantomos-crypto — PhantomOS Cryptographic Utilities (ZERO LOGGING)
+#
+# ALL functions are pure — no logging, no file output, no side effects.
+# Passwords, hashes, and keys are NEVER logged to any file or device.
+#
+# Security model compliance:
+#   - Zero data logging ✅
+#   - No custom cryptography ✅ (SHA-256, PBKDF2-HMAC-SHA256)
+#   - Standard library only ✅ (hashlib, secrets)
+#   - Salted hashing ✅
+#   - Constant-time comparison ✅
+
+import hashlib
+import os
+import secrets
+import sys
+
+
+# ---------------------------------------------------------------------------
+# Configuration — all logging disabled
+# ---------------------------------------------------------------------------
+
+SALT_LENGTH = 16          # 128-bit random salt
+ITERATIONS = 100_000      # PBKDF2 iterations
+HASH_ALGORITHM = "sha256"
+
+
+# ---------------------------------------------------------------------------
+# Salted hash utilities — PURE FUNCTIONS, NO LOGGING
+# ---------------------------------------------------------------------------
+
+def generate_salt(length: int = SALT_LENGTH) -> bytes:
+    """Generate a cryptographically random salt using the OS CSPRNG."""
+    return secrets.token_bytes(length)
+
+
+def derive_key(password: str, salt: bytes, iterations: int = ITERATIONS) -> bytes:
+    """Derive a key from password using PBKDF2-HMAC-SHA256 (RFC 2898)."""
+    return hashlib.pbkdf2_hmac(
+        HASH_ALGORITHM,
+        password.encode("utf-8"),
+        salt,
+        iterations,
+    )
+
+
+def hash_password(password: str, salt: bytes = None) -> str:
+    """
+    Hash a password with a random salt.
+
+    Returns: $pbkdf2-sha256$iterations$salt_hex$hash_hex
+    Never logs the password or hash.
+    """
+    if salt is None:
+        salt = generate_salt()
+    derived = derive_key(password, salt)
+    return f"$pbkdf2-sha256${ITERATIONS}${salt.hex()}${derived.hex()}"
+
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    """Verify a password against a stored salted hash. Constant-time comparison."""
+    try:
+        parts = stored_hash.split("$")
+        if len(parts) != 5 or parts[0] != "" or parts[1] != "pbkdf2-sha256":
+            return False
+        stored_iterations = int(parts[2])
+        salt = bytes.fromhex(parts[3])
+        stored_hash_hex = parts[4]
+    except (ValueError, IndexError):
+        return False
+
+    derived = derive_key(password, salt, stored_iterations)
+    return secrets.compare_digest(derived.hex(), stored_hash_hex)
+
+
+def hash_file_salted(filepath: str, salt: bytes = None) -> str:
+    """
+    Compute a salted SHA-256 hash of a file.
+
+    Returns: $sha256-salted$salt_hex$hash_hex
+    Never logs file contents or the hash.
+    """
+    if salt is None:
+        salt = generate_salt()
+
+    h = hashlib.sha256()
+    h.update(salt)
+
+    try:
+        with open(filepath, "rb") as f:
+            while True:
+                chunk = f.read(65536)
+                if not chunk:
+                    break
+                h.update(chunk)
+    except (OSError, IOError):
+        return ""
+
+    return f"$sha256-salted${salt.hex()}${h.hexdigest()}"
+
+
+def verify_file_salted(filepath: str, stored_hash: str) -> bool:
+    """Verify a file against a stored salted hash. Constant-time comparison."""
+    try:
+        parts = stored_hash.split("$")
+        if len(parts) != 4 or parts[0] != "" or parts[1] != "sha256-salted":
+            return False
+        salt = bytes.fromhex(parts[2])
+        stored_hash_hex = parts[3]
+    except (ValueError, IndexError):
+        return False
+
+    computed = hash_file_salted(filepath, salt)
+    if not computed:
+        return False
+
+    computed_hash_hex = computed.split("$")[3]
+    return secrets.compare_digest(computed_hash_hex, stored_hash_hex)
+
+
+# ---------------------------------------------------------------------------
+# File integrity manifest — PURE, NO LOGGING
+# ---------------------------------------------------------------------------
+
+MANIFEST_VERSION = 1
+
+
+def generate_manifest(file_paths: list) -> str:
+    """
+    Generate a salted-hash integrity manifest as a string.
+
+    Never writes to disk — returns the manifest string for the caller
+    to handle however they choose.
+    """
+    lines = [
+        f"phantomos-integrity-manifest v{MANIFEST_VERSION}",
+        "# Salted SHA-256 hashes — zero logging",
+        "# Format: $sha256-salted$salt_hex$hash_hex  filepath",
+        "",
+    ]
+
+    for filepath in file_paths:
+        if not os.path.exists(filepath):
+            lines.append(f"# MISSING: {filepath}")
+            continue
+        file_hash = hash_file_salted(filepath)
+        if file_hash:
+            lines.append(f"{file_hash}  {filepath}")
+        else:
+            lines.append(f"# ERROR: could not hash {filepath}")
+
+    return "\n".join(lines) + "\n"
+
+
+def verify_manifest_content(manifest_text: str, base_dir: str = "/") -> dict:
+    """
+    Verify files listed in manifest text.
+
+    Returns: {"total": N, "passed": N, "failed": [...], "missing": [...]}
+    """
+    result = {"total": 0, "passed": 0, "failed": [], "missing": []}
+
+    for line in manifest_text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or line.startswith("phantomos-integrity"):
+            continue
+
+        parts = line.split("  ", 1)
+        if len(parts) != 2:
+            continue
+
+        stored_hash = parts[0]
+        filepath = parts[1]
+        full_path = os.path.join(base_dir, filepath.lstrip("/"))
+
+        result["total"] += 1
+
+        if not os.path.exists(full_path):
+            result["missing"].append(full_path)
+            continue
+
+        if verify_file_salted(full_path, stored_hash):
+            result["passed"] += 1
+        else:
+            result["failed"].append(full_path)
+
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Self-test — pure, no logging, no side effects
+# ---------------------------------------------------------------------------
+
+if __name__ == "__main__":
+    import tempfile
+
+    print("=== phantomos-crypto self-test (ZERO LOGGING) ===")
+
+    # Test 1: Password hashing
+    pwd = "test-password-12345"
+    hashed = hash_password(pwd)
+    assert verify_password(pwd, hashed), "Password verification failed"
+    assert not verify_password("wrong-password", hashed), "Wrong password accepted!"
+    print("[PASS] Password hashing + verification (no logging)")
+
+    # Test 2: Salt uniqueness
+    h1 = hash_password(pwd)
+    h2 = hash_password(pwd)
+    assert h1 != h2, "Same password produced identical hashes"
+    print("[PASS] Random salt uniqueness")
+
+    # Test 3: File hashing
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".txt") as tf:
+        tf.write(b"PhantomOS test file")
+        tmp_path = tf.name
+
+    file_hash = hash_file_salted(tmp_path)
+    assert file_hash, "File hashing failed"
+    assert verify_file_salted(tmp_path, file_hash), "File verification failed"
+
+    # Tamper detection
+    tampered = file_hash[:-1] + ("0" if file_hash[-1] != "0" else "1")
+    assert not verify_file_salted(tmp_path, tampered), "Tampered file accepted"
+    print("[PASS] Salted file hashing + tamper detection")
+
+    # Test 4: Constant-time comparison
+    assert secrets.compare_digest("abc", "abc")
+    assert not secrets.compare_digest("abc", "abd")
+    print("[PASS] Constant-time comparison")
+
+    os.unlink(tmp_path)
+
+    print("\nAll tests passed. Zero data logged during testing.")
+    sys.exit(0)

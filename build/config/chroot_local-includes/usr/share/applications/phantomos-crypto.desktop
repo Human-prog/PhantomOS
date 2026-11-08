@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=PhantomOS Crypto
+Comment=PBKDF2 password hashing and file integrity tools
+Exec=phantomos-crypto
+Icon=accessories-calculator
+Terminal=true
+Type=Application
+Categories=System;Settings;Security;
+Keywords=crypto;hash;pbkdf2;sha256;integrity;

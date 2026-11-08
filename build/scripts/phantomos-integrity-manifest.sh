@@ -2,12 +2,12 @@
 #
 # phantomos-integrity-manifest — Generate salted-hash integrity manifest
 #
-# Scans critical PhantomOS system files and generates a salted SHA-256
+# Scans critical PhantomOS system files and generates a salted SHA256
 # integrity manifest. The manifest can be verified at boot time by
 # phantomos-integrity-check to detect unauthorized modifications.
 #
 # Security: Read-only. No system state is modified.
-# Uses SHA-256 with random per-file salts (established algorithm).
+# Uses SHA256 with random per-file salts (established algorithm).
 
 set -euo pipefail
 

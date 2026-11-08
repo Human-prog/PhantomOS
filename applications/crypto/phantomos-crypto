@@ -23,7 +23,7 @@ import sys
 # ---------------------------------------------------------------------------
 
 SALT_LENGTH = 16          # 128-bit random salt
-ITERATIONS = 100_000      # PBKDF2 iterations
+ITERATIONS = 600_000      # PBKDF2 iterations (OWASP 2024: ≥600k for SHA-256)
 HASH_ALGORITHM = "sha256"
 
 

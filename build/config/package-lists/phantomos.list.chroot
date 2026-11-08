@@ -119,7 +119,20 @@ gir1.2-notify-0.7
 # ---------------------------------------------------------------------------
 # Firewall (Phase 5)
 # nftables: packet filtering firewall. Default policy denies inbound
-# connections; outbound is user-controlled. Rules are not applied
-# automatically — the user configures them via the settings app.
+# connections; outbound is user-controlled.
 # ---------------------------------------------------------------------------
 nftables
+
+# ---------------------------------------------------------------------------
+# Mandatory Access Control (Phase 5+)
+# apparmor: Mandatory Access Control for PhantomOS applications
+# apparmor-utils: aa-enforce, aa-complain, aa-status tools
+# ---------------------------------------------------------------------------
+apparmor
+apparmor-utils
+
+# ---------------------------------------------------------------------------
+# Secure Boot (Phase 5+)
+# sbsigntool: Sign boot components for UEFI Secure Boot
+# ---------------------------------------------------------------------------
+sbsigntool

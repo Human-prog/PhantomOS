@@ -1,0 +1,36 @@
+#include <tunables/global>
+
+/usr/bin/phantomos-ai {
+  #include <abstractions/base>
+  #include <abstractions/gnome>
+  #include <abstractions/X>
+
+  # PhantomOS Local AI — user-space model inference only
+  # No root access, no system file modification
+
+  /usr/bin/phantomos-ai mr,
+  /usr/bin/gtk3-node-modules mr,
+  /usr/lib/x86_64-linux-gnu/** mr,
+  /usr/share/glib-2.0/schemas/** mr,
+  /usr/share/icons/** mr,
+  /usr/share/themes/** mr,
+  /usr/share/fonts/** mr,
+  /usr/share/phantomos/** mr,
+
+  # User-space models only
+  @{HOME}/.local/share/phantomos-ai/models/** mr,
+  @{HOME}/.cache/phantomos-ai/** rw,
+
+  # ollama (if installed, user-launched)
+  /usr/bin/ollama mr,
+
+  # No write to system files
+  deny /etc/** w,
+  deny /var/** w,
+  deny /usr/** w,
+  deny /bin/** w,
+  deny /sbin/** w,
+
+  # No network access (local inference only)
+  network deny all,
+}

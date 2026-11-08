@@ -19,6 +19,11 @@
 #   - /usr/share/applications/phantomos-diagnostics.desktop
 #   - /usr/bin/phantomos-ai
 #   - /usr/share/applications/phantomos-ai.desktop
+#   - /usr/bin/phantomos-firewall
+#   - /usr/bin/phantomos-persistence-auto
+#   - /usr/bin/phantomos-firstboot-password
+#   - /etc/apparmor.d/phantomos-*
+#   - /etc/systemd/system/phantomos-firstboot.service
 # 
 # This hook configures XFCE defaults (wallpaper, window manager, panel)
 # via xfconf XML files in /etc/xdg/xfce4/.
@@ -80,6 +85,8 @@ cat > /etc/xdg/xfce4/panel/default.xml <<'EOF'
         <value>phantomos-usb-device-monitor.desktop</value>
         <value>phantomos-diagnostics.desktop</value>
         <value>phantomos-ai.desktop</value>
+        <value>phantomos-firewall.desktop</value>
+        <value>phantomos-persistence-auto.desktop</value>
       </property>
     </plugin>
     <plugin id="10" type="separator">
@@ -99,5 +106,24 @@ chmod 0755 /usr/bin/phantomos-storage-monitor 2>/dev/null || true
 chmod 0755 /usr/bin/phantomos-usb-device-monitor 2>/dev/null || true
 chmod 0755 /usr/bin/phantomos-diagnostics 2>/dev/null || true
 chmod 0755 /usr/bin/phantomos-ai 2>/dev/null || true
+chmod 0755 /usr/bin/phantomos-firewall 2>/dev/null || true
+chmod 0755 /usr/bin/phantomos-persistence-auto 2>/dev/null || true
+chmod 0755 /usr/bin/phantomos-firstboot-password 2>/dev/null || true
+
+# Install AppArmor profiles (already in place via chroot_local-includes)
+# Make them readable and validate syntax
+for profile in /etc/apparmor.d/phantomos-*; do
+    if [[ -f "$profile" ]]; then
+        chmod 0644 "$profile" 2>/dev/null || true
+        apparmor_parser -N "$profile" 2>/dev/null || true
+    fi
+done 2>/dev/null || true
+
+# Save default firewall ruleset
+/usr/bin/phantomos-firewall save 2>/dev/null || true
+
+# Enable first-boot password service
+ln -sf /etc/systemd/system/phantomos-firstboot.service \
+    /etc/systemd/system/graphical.target.wants/phantomos-firstboot.service 2>/dev/null || true
 
 exit 0

@@ -1,0 +1,34 @@
+#include <tunables/global>
+
+/usr/bin/phantomos-usb-device-monitor {
+  #include <abstractions/base>
+  #include <abstractions/gnome>
+  #include <abstractions/X>
+
+  # PhantomOS USB device monitor — /sys/bus/usb read-only observation
+
+  /usr/bin/phantomos-usb-device-monitor mr,
+  /usr/bin/gtk3-node-modules mr,
+  /usr/lib/x86_64-linux-gnu/** mr,
+  /usr/share/glib-2.0/schemas/** mr,
+  /usr/share/icons/** mr,
+  /usr/share/themes/** mr,
+  /usr/share/fonts/** mr,
+  /usr/share/phantomos/** mr,
+
+  # USB device enumeration (read-only)
+  /sys/bus/usb/devices/** mr,
+  /proc/cmdline mr,
+  /run/live/medium/** mr,
+  /usr/bin/lsusb mr,
+
+  # No write access
+  deny /etc/** w,
+  deny /var/** w,
+  deny /usr/** w,
+  deny /bin/** w,
+  deny /sbin/** w,
+
+  # No network access
+  network deny all,
+}

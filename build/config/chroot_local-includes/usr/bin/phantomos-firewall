@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+#
+# phantomos-firewall — PhantomOS nftables Firewall
+#
+# Applies a default-deny inbound nftables ruleset for PhantomOS.
+# Outbound is allowed by default (user-controlled applications initiate).
+#
+# Security model compliance:
+#   - Default-deny inbound (no unsolicited inbound connections)
+#   - Outbound allowed (user applications initiate outbound)
+#   - Loopback always allowed
+#   - Established/related connections allowed
+#   - No custom cryptography — nftables is standard Linux netfilter
+#
+# Usage:
+#   phantomos-firewall start    — Apply firewall rules
+#   phantomos-firewall stop     — Remove firewall rules (allow all)
+#   phantomos-firewall status   — Show current ruleset
+#   phantomos-firewall save     — Save ruleset to /etc/phantomos/firewall.nft
+#
+# Rules are stored in /etc/phantomos/firewall.nft and applied via nft.
+#
+
+set -euo pipefail
+
+RULES_FILE="/etc/phantomos/firewall.nft"
+RULES_DIR="/etc/phantomos"
+
+# Default-deny inbound nftables ruleset
+DEFAULT_RULESET=$(cat <<'NFT_EOF'
+#!/usr/sbin/nft -f
+
+flush ruleset
+
+table inet phantomos {
+    chain input {
+        type filter hook input priority 0; policy drop;
+
+        # Allow loopback
+        iif "lo" accept
+
+        # Allow established and related connections
+        ct state established,related accept
+
+        # Allow ICMP (ping, diagnostics) — optional, can be removed
+        ip protocol icmp accept
+        ip6 nexthdr icmpv6 accept
+
+        # Log and drop everything else inbound
+        log prefix "phantomos-fw DROP: " level info
+        drop
+    }
+
+    chain forward {
+        type filter hook forward priority 0; policy drop;
+        drop
+    }
+
+    chain output {
+        type filter hook output priority 0; policy accept;
+        # Outbound allowed by default — user applications initiate
+    }
+}
+NFT_EOF
+)
+
+# ---------------------------------------------------------------------------
+# Functions
+# ---------------------------------------------------------------------------
+
+cmd_start() {
+    echo "Applying PhantomOS firewall rules..."
+    mkdir -p "$RULES_DIR"
+    echo "$DEFAULT_RULESET" > "$RULES_FILE"
+    chmod 0644 "$RULES_FILE"
+
+    if nft -f "$RULES_FILE"; then
+        echo "PASS: Firewall rules applied (default-deny inbound)"
+    else
+        echo "FAIL: Could not apply firewall rules" >&2
+        return 1
+    fi
+}
+
+cmd_stop() {
+    echo "Removing PhantomOS firewall rules..."
+    nft flush ruleset 2>/dev/null || true
+    echo "PASS: Firewall rules removed (all traffic allowed)"
+}
+
+cmd_status() {
+    echo "Current nftables ruleset:"
+    nft list ruleset 2>/dev/null || echo "  (nftables not active or no rules)"
+}
+
+cmd_save() {
+    mkdir -p "$RULES_DIR"
+    echo "$DEFAULT_RULESET" > "$RULES_FILE"
+    chmod 0644 "$RULES_FILE"
+    echo "Ruleset saved to $RULES_FILE"
+}
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+case "${1:-status}" in
+    start)
+        cmd_start
+        ;;
+    stop)
+        cmd_stop
+        ;;
+    status)
+        cmd_status
+        ;;
+    save)
+        cmd_save
+        ;;
+    *)
+        echo "Usage: $0 {start|stop|status|save}"
+        echo ""
+        echo "  start  — Apply default-deny inbound firewall rules"
+        echo "  stop   — Remove firewall rules (allow all)"
+        echo "  status — Show current nftables ruleset"
+        echo "  save   — Save ruleset to /etc/phantomos/firewall.nft"
+        exit 1
+        ;;
+esac
+
+exit 0

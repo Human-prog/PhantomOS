@@ -1,0 +1,41 @@
+#include <tunables/global>
+
+/usr/bin/phantomos-settings {
+  #include <abstractions/base>
+  #include <abstractions/gnome>
+  #include <abstractions/X>
+
+  # PhantomOS settings app — read-only system observation
+  # Reads /proc, /sys, mount, nmcli, systemctl — no writes
+
+  /usr/bin/phantomos-settings mr,
+  /usr/bin/gtk3-node-modules mr,
+  /usr/lib/x86_64-linux-gnu/** mr,
+  /usr/share/glib-2.0/schemas/** mr,
+  /usr/share/icons/** mr,
+  /usr/share/themes/** mr,
+  /usr/share/fonts/** mr,
+  /usr/share/phantomos/** mr,
+
+  # Read-only system information
+  /proc/** mr,
+  /sys/** mr,
+  /etc/hostname mr,
+  /etc/resolv.conf mr,
+  /etc/machine-id mr,
+
+  # Network info (read-only)
+  /usr/bin/nmcli mr,
+  /usr/bin/ip mr,
+  /run/NetworkManager/** mr,
+
+  # No write access to any system files
+  deny /etc/** w,
+  deny /var/** w,
+  deny /usr/** w,
+  deny /bin/** w,
+  deny /sbin/** w,
+
+  # No network access
+  network deny all,
+}

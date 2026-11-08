@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=PhantomOS Firewall
+Comment=Configure nftables firewall (default-deny inbound)
+Exec=phantomos-firewall start
+Icon=network-firewall
+Terminal=false
+Type=Application
+Categories=System;Settings;Network;
+Keywords=firewall;nftables;security;

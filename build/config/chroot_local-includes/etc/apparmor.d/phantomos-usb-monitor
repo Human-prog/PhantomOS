@@ -1,0 +1,40 @@
+#include <tunables/global>
+
+/usr/bin/phantomos-usb-monitor {
+  #include <abstractions/base>
+  #include <abstractions/gnome>
+  #include <abstractions/X>
+
+  # PhantomOS USB removal monitor — udev + sysfs read-only
+  # Monitors boot device availability, no writes to disk
+
+  /usr/bin/phantomos-usb-monitor mr,
+  /usr/bin/gtk3-node-modules mr,
+  /usr/lib/x86_64-linux-gnu/** mr,
+  /usr/share/glib-2.0/schemas/** mr,
+  /usr/share/icons/** mr,
+  /usr/share/themes/** mr,
+  /usr/share/fonts/** mr,
+  /usr/share/phantomos/** mr,
+
+  # sysfs read-only (device health monitoring)
+  /sys/block/** mr,
+  /sys/bus/usb/** mr,
+
+  # udev events
+  /run/udev/** mr,
+
+  # mount info
+  /proc/mounts mr,
+  /proc/cmdline mr,
+
+  # No write access
+  deny /etc/** w,
+  deny /var/** w,
+  deny /usr/** w,
+  deny /bin/** w,
+  deny /sbin/** w,
+
+  # No network access
+  network deny all,
+}

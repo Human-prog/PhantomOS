@@ -1,30 +1,37 @@
 #!/bin/sh
 # PhantomOS chroot hook (Phase 5 hardened).
-# Runs inside the live-build chroot during image construction.
 #
-# Purpose: set up the live user account and basic runtime configuration.
+# Purpose: set up the live user account with NO default password.
+#
 # Security (Phase 5):
 #   - Live user does NOT have passwordless sudo. sudo requires authentication.
-#   - A documented live-user password is set ("phantomos") so the user can
-#     authenticate for sudo and polkit actions.
+#   - NO default password is set. The user must set one on first boot.
 #   - Root account is locked (no password) by live-boot defaults.
 #   - /etc/resolv.conf is empty (no static host DNS leak; network is
 #     user-controlled, no automatic connections).
 #
+# First-boot password setup:
+#   - A systemd service (phantomos-firstboot.service) runs on first boot
+#   - It launches phantomos-firstboot-password, a wizard that forces the user
+#     to set a password before gaining a shell or desktop.
+#   - A flag file (/var/lib/phantomos/firstboot-complete) prevents re-running.
+#
 set -e
 
-# Create the default live user 'phantomos' with a documented password.
+# Create the default live user 'phantomos' WITHOUT a password.
 if ! id phantomos >/dev/null 2>&1; then
     useradd -m -s /bin/bash phantomos
-    # Set a documented live-user password for sudo/polkit authentication.
-    echo 'phantomos:phantomos' | chpasswd
+    # Lock the password until the user sets one on first boot.
+    passwd -l phantomos >/dev/null 2>&1 || true
     # sudo requires authentication (no NOPASSWD) - least privilege.
     echo 'phantomos ALL=(ALL) ALL' > /etc/sudoers.d/phantomos-live
     chmod 0440 /etc/sudoers.d/phantomos-live
 fi
 
 # Ensure /etc/resolv.conf is managed by the live system (no static host leak).
-# Network is user-controlled; no automatic DNS from the host.
 : > /etc/resolv.conf || true
+
+# Create first-boot flag directory
+install -d -m 0755 /var/lib/phantomos
 
 exit 0

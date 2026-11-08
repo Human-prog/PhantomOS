@@ -1,0 +1,40 @@
+#!/bin/sh
+# Phase 3 persistence setup chroot hook.
+#
+# Installs the enhanced persistence setup wizard with user-provided
+# passphrase (Ubuntu Server style disk encryption).
+#
+# The persistence wizard:
+#   - Identifies the boot USB device
+#   - Creates a LUKS2 encrypted partition
+#   - Prompts the user for an encryption passphrase
+#   - Creates persistence.conf with selected directories
+#   - Adds 'persistent' to GRUB boot parameters
+#
+# All operations require explicit user confirmation.
+# No automatic formatting or partitioning.
+#
+set -e
+
+# Ensure persistence tools are available
+# (cryptsetup is already in phantomos.list.chroot)
+
+# Install persistence setup desktop entry
+install -d -m 0755 /usr/share/applications
+cat > /usr/share/applications/phantomos-persistence.desktop <<'EOF'
+[Desktop Entry]
+Name=PhantomOS Persistence
+Comment=Enable encrypted persistent storage on boot USB
+Exec=phantomos-persistence
+Icon=drive-removable-media
+Terminal=false
+Type=Application
+Categories=System;Settings;
+EOF
+
+# Install persistence manager
+install -d -m 0755 /usr/bin
+cp /build/config/chroot_local-includes/usr/bin/phantomos-persistence /usr/bin/phantomos-persistence 2>/dev/null || true
+chmod 0755 /usr/bin/phantomos-persistence 2>/dev/null || true
+
+exit 0

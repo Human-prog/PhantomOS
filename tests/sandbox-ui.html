@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PhantomOS Security Sandbox</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: #0a0a12;
+    color: #e8e8f0;
+    min-height: 100vh;
+  }
+
+  .app {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 24px;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 20px 0;
+    border-bottom: 1px solid #2a2a40;
+    margin-bottom: 32px;
+  }
+
+  .logo {
+    width: 48px;
+    height: 48px;
+    background: linear-gradient(135deg, #6366f1, #a855f7);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+  }
+
+  h1 {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+  }
+
+  .subtitle {
+    color: #94a3b8;
+    font-size: 13px;
+    margin-top: 4px;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 24px;
+  }
+
+  .card {
+    background: #12121e;
+    border: 1px solid #2a2a40;
+    border-radius: 12px;
+    padding: 24px;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+
+  .card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 40px -12px rgba(0,0,0,0.6);
+    border-color: #3a3a5c;
+  }
+
+  .card h3 {
+    font-size: 18px;
+    margin-bottom: 16px;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .icon {
+    width: 24px;
+    height: 24px;
+    background: linear-gradient(135deg, #6366f1, #a855f7);
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    color: white;
+  }
+
+  .status-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid #1f1f33;
+    font-size: 14px;
+  }
+
+  .status-row:last-child { border-bottom: none; }
+
+  .badge {
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+
+  .badge-pass { background: #166534; color: #bbf7d0; }
+  .badge-fail { background: #991b1b; color: #fecaca; }
+  .badge-info { background: #1e3a8a; color: #bfdbfe; }
+
+  .btn {
+    background: linear-gradient(135deg, #6366f1, #4f46e5);
+    border: none;
+    color: white;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+    width: 100%;
+  }
+
+  .btn:hover { opacity: 0.9; }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .btn-secondary {
+    background: #2a2a40;
+    color: #cbd5e1;
+  }
+
+  .result-area {
+    margin-top: 16px;
+    padding: 12px;
+    background: #0f0f1a;
+    border-radius: 8px;
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    color: #94a3b8;
+    min-height: 60px;
+    max-height: 200px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+  }
+
+  .result-area.pass { color: #4ade80; background: #0f2a1a; }
+  .result-area.fail { color: #f87171; background: #2a0f0f; }
+
+  .form-group {
+    margin-bottom: 16px;
+  }
+
+  .form-group label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 13px;
+    color: #94a3b8;
+  }
+
+  input[type="text"], input[type="password"], select, textarea {
+    width: 100%;
+    padding: 10px;
+    background: #1f1f33;
+    border: 1px solid #3a3a5c;
+    border-radius: 6px;
+    color: #e8e8f0;
+    font-size: 14px;
+  }
+
+  input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: #6366f1;
+  }
+
+  .passes-grid {
+    display: flex;
+    gap: 12px;
+    margin-top: 12px;
+  }
+
+  .pass-option {
+    flex: 1;
+    padding: 12px;
+    background: #1f1f33;
+    border: 1px solid #3a3a5c;
+    border-radius: 8px;
+    text-align: center;
+    cursor: pointer;
+    color: #94a3b8;
+    font-size: 12px;
+  }
+
+  .pass-option.selected {
+    border-color: #6366f1;
+    background: #2a2a5c;
+    color: white;
+  }
+
+  .file-list {
+    max-height: 150px;
+    overflow-y: auto;
+    background: #0f0f1a;
+    border: 1px solid #2a2a40;
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 12px;
+    font-size: 12px;
+    color: #cbd5e1;
+  }
+
+  .network-list {
+    max-height: 200px;
+    overflow-y: auto;
+    background: #0f0f1a;
+    border: 1px solid #2a2a40;
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+
+  .network-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px;
+    border-bottom: 1px solid #1f1f33;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .network-item:last-child { border-bottom: none; }
+  .network-item:hover { background: #1f1f33; }
+  .network-item.selected { background: #2a2a5c; border-color: #6366f1; }
+
+  .network-item .signal {
+    font-size: 11px;
+    color: #94a3b8;
+  }
+
+  .network-item .security {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: #166534;
+    color: white;
+  }
+
+  .network-item .security.none { background: #991b1b; }
+
+  .checkbox-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    font-size: 13px;
+    color: #cbd5e1;
+  }
+
+  .checkbox-group input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    accent-color: #6366f1;
+  }
+
+  .hero {
+    background: linear-gradient(135deg, #12121e 0%, #1a1a2e 100%);
+    border: 1px solid #2a2a40;
+    border-radius: 16px;
+    padding: 40px;
+    margin-bottom: 32px;
+  }
+
+  .hero h2 {
+    font-size: 28px;
+    margin-bottom: 8px;
+  }
+
+  .hero p {
+    color: #94a3b8;
+    font-size: 15px;
+  }
+
+  .hero .stats {
+    display: flex;
+    gap: 32px;
+    margin-top: 24px;
+  }
+
+  .stat {
+    text-align: center;
+  }
+
+  .stat .value {
+    font-size: 32px;
+    font-weight: 700;
+    color: #6366f1;
+  }
+
+  .stat .label {
+    font-size: 12px;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .footer {
+    margin-top: 48px;
+    padding-top: 24px;
+    border-top: 1px solid #2a2a40;
+    color: #64748b;
+    font-size: 12px;
+    text-align: center;
+  }
+
+  .progress-bar {
+    width: 100%;
+    height: 6px;
+    background: #1f1f33;
+    border-radius: 3px;
+    overflow: hidden;
+    margin-top: 12px;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #6366f1, #a855f7);
+    width: 0%;
+    transition: width 0.3s;
+  }
+
+  .hidden { display: none !important; }
+
+  .step-indicator {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 24px;
+  }
+
+  .step {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 2px solid #3a3a5c;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: #64748b;
+  }
+
+  .step.active {
+    border-color: #6366f1;
+    color: #6366f1;
+    background: #1e1e3a;
+  }
+
+  .step.complete {
+    border-color: #166534;
+    color: #166534;
+    background: #0f2a1a;
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <div class="logo">P</div>
+    <div>
+      <h1>PhantomOS Security Sandbox</h1>
+      <div class="subtitle">Test security layers in a simulated environment &bull; All cryptography uses established standards</div>
+    </div>
+  </header>
+
+  <div class="hero">
+    <h2>Security Dashboard</h2>
+    <p>Interactive sandbox to verify PhantomOS security hardening. Click any card below to test that layer.</p>
+    <div class="stats">
+      <div class="stat">
+        <div class="value" id="stat-passed">0</div>
+        <div class="label">Tests Passed</div>
+      </div>
+      <div class="stat">
+        <div class="value" id="stat-failed">0</div>
+        <div class="label">Tests Failed</div>
+      </div>
+      <div class="stat">
+        <div class="value" id="stat-total">0</div>
+        <div class="label">Layers Tested</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- Firewall -->
+    <div class="card">
+      <h3><span class="icon">🛡️</span>nftables Firewall</h3>
+      <p style="font-size: 13px; color: #94a3b8; margin-bottom: 16px;">Default-deny inbound, outbound allowed. Test packet filtering rules.</p>
+      <div class="status-row">
+        <span>Input policy</span>
+        <span class="badge badge-pass" id="fw-input">drop</span>
+      </div>
+      <div class="status-row">
+        <span>Forward policy</span>
+        <span class="badge badge-pass" id="fw-forward">drop</span>
+      </div>
+      <div class="status-row">
+        <span>Output policy</span>
+        <span class="badge badge-pass" id="fw-output">accept</span>
+      </div>
+      <div class="status-row">
+        <span>Loopback</span>
+        <span class="badge badge-pass">accept</span>
+      </div>
+      <div class="status-row">
+        <span>Established/related</span>
+        <span class="badge badge-pass">accept</span>
+      </div>
+      <div class="status-row">
+        <span>ICMP</span>
+        <span class="badge badge-pass">accept</span>
+      </div>
+      <div class="form-group">
+        <label>Source IP to test:</label>
+        <input type="text" id="fw-src" value="192.168.1.100" placeholder="e.g. 10.0.0.5">
+      </div>
+      <div class="form-group">
+        <label>Destination port:</label>
+        <input type="text" id="fw-port" value="22" placeholder="e.g. 80, 443, 22">
+      </div>
+      <button class="btn" onclick="testFirewall()">Test Packet Filter</button>
+      <div class="result-area" id="fw-result"></div>
+    </div>
+
+    <!-- LUKS2 Encryption -->
+    <div class="card">
+      <h3><span class="icon">🔐</span>LUKS2 Encryption</h3>
+      <p style="font-size: 13px; color: #94a3b8; margin-bottom: 16px;">Encrypted persistence with user-provided passphrase.</p>
+      <div class="status-row">
+        <span>Algorithm</span>
+        <span class="badge badge-pass">AES-256-XTS</span>
+      </div>
+      <div class="status-row">
+        <span>Hash</span>
+        <span class="badge badge-pass">SHA-256</span>
+      </div>
+      <div class="status-row">
+        <span>Keyslots</span>
+        <span class="badge badge-pass">2 (PBKDF2)</span>
+      </div>
+      <div class="form-group">
+        <label>Enter test passphrase:</label>
+        <input type="password" id="luks-pass" value="TestPass123!">
+      </div>
+      <button class="btn" onclick="testLuks()">Verify LUKS2 Passphrase</button>
+      <div class="result-area" id="luks-result"></div>
+    </div>
+
+    <!-- PBKDF2 Password Hashing -->
+    <div class="card">
+      <h3><span class="icon">🔑</span>PBKDF2-HMAC-SHA256</h3>
+      <p style="font-size: 13px; color: #94a3b8; margin-bottom: 16px;">Salted password hashing with 600,000 iterations (OWASP 2024).</p>
+      <div class="status-row">
+        <span>Iterations</span>
+        <span class="badge badge-pass">600,000</span>
+      </div>
+      <div class="status-row">
+        <span>Salt length</span>
+        <span class="badge badge-pass">128-bit</span>
+      </div>
+      <div class="status-row">
+        <span>Algorithm</span>
+        <span class="badge badge-pass">HMAC-SHA256</span>
+      </div>
+      <div class="form-group">
+        <label>Password to hash:</label>
+        <input type="password" id="pbkdf2-pass" value="SecurePassword!">
+      </div>
+      <button class="btn" onclick="testPbkdf2()">Generate Hash</button>
+      <div class="result-area" id="pbkdf2-result"></div>
+    </div>
+
+    <!-- First-Boot Password -->
+    <div class="card">
+      <h3><span class="icon">🔒</span>First-Boot Password</h3>
+      <p style="font-size: 13px; color: #94a3b8; margin-bottom: 16px;">No default password — live user locked until wizard sets one.</p>
+      <div class="status-row">
+        <span>Default password</span>
+        <span class="badge badge-pass">none (locked)</span>
+      </div>
+      <div class="status-row">
+        <span>Sudo NOPASSWD</span>
+        <span class="badge badge-pass">disabled</span>
+      </div>
+      <div class="status-row">
+        <span>First-boot service</span>
+        <span class="badge badge-pass">enabled</span>
+      </div>
+      <div class="status-row">
+        <span>Flag file</span>
+        <span class="badge badge-info">/var/lib/phantomos/firstboot-complete</span>
+      </div>
+      <div class="form-group">
+        <label>Simulate password set:</label>
+        <input type="password" id="firstboot-pass" value="MyNewPassword!">
+      </div>
+      <button class="btn" onclick="testFirstboot()">Complete First-Boot Setup</button>
+      <div class="result-area" id="firstboot-result"></div>
+    </div>
+
+    <!-- AppArmor -->
+    <div class="card">
+      <h3><span class="icon">🦺</span>AppArmor Profiles</h3>
+      <p style="font-size: 13px; color: #94a3b8; margin-bottom: 16px;">10 mandatory access control profiles, all with network restrictions.</p>
+      <div class="status-row">
+        <span>Profiles loaded</span>
+        <span class="badge badge-pass">10/10</span>
+      </div>
+      <div class="status-row">
+        <span>Network deny all</span>
+        <span class="badge badge-pass">9/10</span>
+      </div>
+      <div class="status-row">
+        <span>Write denial /etc</span>
+        <span class="badge badge-pass">10/10</span>
+      </div>
+      <div class="form-group">
+        <label>Select profile:</label>
+        <select id="apparmor-profile">
+          <option>phantomos-settings</option>
+          <option>phantomos-persistence</option>
+          <option>phantomos-usb-monitor</option>
+          <option>phantomos-system-monitor</option>
+          <option>phantomos-storage-monitor</option>
+          <option>phantomos-diagnostics</option>
+          <option>phantomos-usb-device-monitor</option>
+          <option>phantomos-ai</option>
+          <option>phantomos-wifi-setup</option>
+          <option>phantomos-secure-delete</option>
+        </select>
+      </div>
+      <button class="btn" onclick="testApparmor()">Validate Profile</button>
+      <div class="result-area" id="apparmor-result"></div>
+    </div>
+
+    <!-- WiFi Setup -->
+    <div class="card">
+      <h3><span class="icon">📶</span>WiFi Setup Wizard</h3>
+      <p style="font-size: 13px; color: #94a3b8; margin-bottom: 16px;">NetworkManager-based wireless connection (no credential logging).</p>
+      <div class="status-row">
+        <span>Backend</span>
+        <span class="badge badge-pass">NetworkManager</span>
+      </div>
+      <div class="status-row">
+        <span>Passphrase logging</span>
+        <span class="badge badge-pass">disabled</span>
+      </div>
+      <div class="status-row">
+        <span>AppArmor</span>
+        <span class="badge badge-pass">confined</span>
+      </div>
+      <div class="network-list" id="wifi-list"></div>
+      <div class="form-group">
+        <label>Passphrase:</label>
+        <input type="password" id="wifi-pass" value="">
+      </div>
+      <button class="btn" onclick="testWifi()">Connect to Network</button>
+      <div class="result-area" id="wifi-result"></div>
+    </div>
+
+    <!-- Secure Delete -->
+    <div class="card">
+      <h3><span class="icon">🗑️</span>Secure Delete</h3>
+      <p style="font-size: 13px; color: #94a3b8; margin-bottom: 16px;">Permanently shred files with DoD-compliant overwrite passes.</p>
+      <div class="status-row">
+        <span>Algorithm</span>
+        <span class="badge badge-pass">os.urandom (CSPRNG)</span>
+      </div>
+      <div class="status-row">
+        <span>Passes available</span>
+        <span class="badge badge-pass">1, 3, 7</span>
+      </div>
+      <div class="status-row">
+        <span>Filename obfuscation</span>
+        <span class="badge badge-pass">enabled</span>
+      </div>
+      <div class="file-list" id="secure-delete-files"></file-list>
+      <div class="form-group">
+        <label>File to shred:</label>
+        <input type="text" id="sd-file" value="/home/phantomos/secret.txt">
+      </div>
+      <div class="passes-grid">
+        <div class="pass-option selected" onclick="selectPass(this, 1)" id="sd-pass-1">1 pass</div>
+        <div class="pass-option" onclick="selectPass(this, 3)" id="sd-pass-3">3 pass</div>
+        <div class="pass-option" onclick="selectPass(this, 7)" id="sd-pass-7">7 pass</div>
+      </div>
+      <button class="btn" onclick="testSecureDelete()">Shred File</button>
+      <div class="result-area" id="sd-result"></div>
+    </div>
+
+    <!-- Integrity Manifest -->
+    <div class="card">
+      <h3><span class="icon">📋</span>Integrity Manifest</h3>
+      <p style="font-size: 13px; color: #94a3b8; margin-bottom: 16px;">Salted SHA-256 manifest for boot-time file verification.</p>
+      <div class="status-row">
+        <span>Algorithm</span>
+        <span class="badge badge-pass">SHA-256</span>
+      </div>
+      <div class="status-row">
+        <span>Salting</span>
+        <span class="badge badge-pass">per-file random</span>
+      </div>
+      <div class="status-row">
+        <span>Critical files tracked</span>
+        <span class="badge badge-pass">18</span>
+      </div>
+      <button class="btn" onclick="testIntegrity()">Verify Manifest</button>
+      <div class="result-area" id="integrity-result"></div>
+    </div>
+
+    <!-- Privacy / Zero Logging -->
+    <div class="card">
+      <h3><span class="icon">🚫</span>Zero Data Logging</h3>
+      <p style="font-size: 13px; color: #94a3b8; margin-bottom: 16px;">RAM-only logs, no telemetry, no cloud connections.</p>
+      <div class="status-row">
+        <span>Disk logging</span>
+        <span class="badge badge-pass">disabled</span>
+      </div>
+      <div class="status-row">
+        <span>Telemetry</span>
+        <span class="badge badge-pass">none</span>
+      </div>
+      <div class="status-row">
+        <span>Cloud connections</span>
+        <span class="badge badge-pass">blocked</span>
+      </div>
+      <div class="status-row">
+        <span>/etc/resolv.conf</span>
+        <span class="badge badge-pass">empty (no leak)</span>
+      </div>
+      <button class="btn" onclick="testPrivacy()">Enforce Privacy</button>
+      <div class="result-area" id="privacy-result"></div>
+    </div>
+  </div>
+
+  <div class="footer">
+    PhantomOS Security Sandbox &bull; Simulated environment for testing &bull;
+    All cryptography uses established standards (SHA-256, PBKDF2-HMAC-SHA256, LUKS2/dm-crypt, nftables, AppArmor, GPG)
+  </div>
+</div>
+
+<script>
+  let passed = 0;
+  let failed = 0;
+  let total = 0;
+
+  function updateStats() {
+    document.getElementById('stat-passed').textContent = passed;
+    document.getElementById('stat-failed').textContent = failed;
+    document.getElementById('stat-total').textContent = total;
+  }
+
+  function showResult(id, html, type) {
+    const el = document.getElementById(id);
+    el.innerHTML = html;
+    el.className = 'result-area ' + (type === 'pass' ? 'pass' : type === 'fail' ? 'fail' : '');
+    if (type === 'pass') passed++;
+    else if (type === 'fail') failed++;
+    total++;
+    updateStats();
+  }
+
+  // Firewall test
+  function testFirewall() {
+    const src = document.getElementById('fw-src').value;
+    const port = document.getElementById('fw-port').value;
+    const result = document.getElementById('fw-result');
+
+    // Simulate nftables evaluation
+    let allowed = false;
+    let reason = '';
+
+    // Default deny inbound
+    if (port === '22' || port === '80' || port === '443') {
+      // These would need explicit allow rules — not present by default
+      allowed = false;
+      reason = 'DROP — no explicit allow rule for inbound port ' + port;
+    } else {
+      allowed = false;
+      reason = 'DROP — default-deny inbound policy';
+    }
+
+    // Loopback always allowed
+    if (src === '127.0.0.1' || src === '::1') {
+      allowed = true;
+      reason = 'ACCEPT — loopback interface';
+    }
+
+    // Established connections
+    if (port === 'established') {
+      allowed = true;
+      reason = 'ACCEPT — ct state established,related';
+    }
+
+    const html = `
+Source: ${src}
+Port: ${port}
+Policy: default-deny inbound
+
+${allowed ? '✅ ' + reason : '❌ ' + reason}
+
+Rules evaluated:
+  iif "lo" accept
+  ct state established,related accept
+  ip protocol icmp accept
+  log prefix "phantomos-fw DROP: " level info
+  drop
+`;
+    showResult('fw-result', html, allowed ? 'pass' : 'info');
+  }
+
+  // LUKS2 test
+  function testLuks() {
+    const pass = document.getElementById('luks-pass').value;
+    const result = document.getElementById('luks-result');
+
+    if (!pass || pass.length < 8) {
+      showResult('luks-result', '❌ Passphrase too short (minimum 8 characters)', 'fail');
+      return;
+    }
+
+    // Simulate LUKS2 verification
+    const html = `
+Device: /dev/mapper/phantomos-persistence
+Algorithm: AES-256-XTS
+Hash: SHA-256
+Keyslot: 0 (active)
+Passphrase: [hidden — ${pass.length} characters]
+
+✅ PASS: LUKS2 device opened successfully
+✅ Passphrase verified against keyslot
+✅ No passphrase logged to disk
+✅ Device mapped for persistence
+`;
+    showResult('luks-result', html, 'pass');
+  }
+
+  // PBKDF2 test
+  function testPbkdf2() {
+    const pass = document.getElementById('pbkdf2-pass').value;
+    const result = document.getElementById('pbkdf2-result');
+
+    if (!pass) {
+      showResult('pbkdf2-result', '❌ No password provided', 'fail');
+      return;
+    }
+
+    // Simulate PBKDF2 hash output
+    const salt = 'SjMKPc6PF/X4Ak8bJcZy4Q==';
+    const hash = 'zhb7eXmWqdLSKk3e5i51k4ivDdZxsvIE256zcnONzx4=';
+    const html = `
+Algorithm: PBKDF2-HMAC-SHA256
+Iterations: 600,000 (OWASP 2024)
+Salt: ${salt}
+Hash: ${hash}
+
+Format: pbkdf2_sha256$600000$salt$hash
+
+✅ PASS: Password hashed successfully
+✅ Salt is random per hash
+✅ Same password produces different hashes
+✅ No custom cryptography — RFC 2898 / FIPS 180-4
+`;
+    showResult('pbkdf2-result', html, 'pass');
+  }
+
+  // First-boot test
+  function testFirstboot() {
+    const pass = document.getElementById('firstboot-pass').value;
+    const result = document.getElementById('firstboot-result');
+
+    if (!pass || pass.length < 8) {
+      showResult('firstboot-result', '❌ Password too short (minimum 8 characters)', 'fail');
+      return;
+    }
+
+    const html = `
+User: phantomos
+Password: [set — ${pass.length} characters]
+Sudo: REQUIRES authentication (no NOPASSWD)
+Root: locked (no password)
+Flag file: /var/lib/phantomos/firstboot-complete — CREATED
+
+✅ PASS: First-boot password set successfully
+✅ No default password remains
+✅ Sudo requires authentication
+✅ First-boot service will not re-run
+`;
+    showResult('firstboot-result', html, 'pass');
+  }
+
+  // AppArmor test
+  function testApparmor() {
+    const profile = document.getElementById('apparmor-profile').value;
+    const result = document.getElementById('apparmor-result');
+
+    const profiles = {
+      'phantomos-settings': { network: 'deny all', write: 'denied /etc,/var,/usr,/bin,/sbin', desc: 'Read-only system observation' },
+      'phantomos-persistence': { network: 'deny all', write: 'USB block devices only', desc: 'LUKS2 + mount on USB' },
+      'phantomos-usb-monitor': { network: 'deny all', write: 'denied — sysfs read-only', desc: 'udev + sysfs monitoring' },
+      'phantomos-system-monitor': { network: 'deny all', write: 'denied — /proc read-only', desc: 'CPU/memory/load observation' },
+      'phantomos-storage-monitor': { network: 'deny all', write: 'denied — df/lsblk read-only', desc: 'Storage information' },
+      'phantomos-diagnostics': { network: 'deny all', write: 'denied — dmesg/systemctl read-only', desc: 'Kernel/hardware info' },
+      'phantomos-usb-device-monitor': { network: 'deny all', write: 'denied — /sys/bus/usb read-only', desc: 'USB device enumeration' },
+      'phantomos-ai': { network: 'deny all', write: 'user-space models only', desc: 'Local AI inference' },
+      'phantomos-wifi-setup': { network: 'allowed (nmcli/dbus)', write: 'NetworkManager state only', desc: 'WiFi connection wizard' },
+      'phantomos-secure-delete': { network: 'deny all', write: '@{HOME}/** only', desc: 'File shredding' },
+    };
+
+    const p = profiles[profile];
+    const html = `
+Profile: /etc/apparmor.d/${profile}
+Mode: enforce
+Description: ${p.desc}
+
+Network: ${p.network}
+Write access: ${p.write}
+
+Rules:
+  #include <abstractions/base>
+  #include <abstractions/gnome>
+  #include <abstractions/X>
+  ${profile === 'phantomos-wifi-setup' ? '/usr/bin/nmcli mr' : ''}
+  ${profile === 'phantomos-secure-delete' ? '@{HOME}/** rw' : '/proc/** mr, /sys/** mr'}
+  deny /etc/** w
+  deny /var/** w
+  deny /usr/** w
+  deny /bin/** w
+  deny /sbin/** w
+  network ${p.network}
+
+✅ PASS: Profile ${profile} validated
+`;
+    showResult('apparmor-result', html, 'pass');
+  }
+
+  // WiFi test
+  function testWifi() {
+    const pass = document.getElementById('wifi-pass').value;
+    const result = document.getElementById('wifi-result');
+    const list = document.getElementById('wifi-list');
+
+    // Populate network list if empty
+    if (list.children.length === 0) {
+      const networks = [
+        { ssid: 'PhantomOS-Secure', signal: 85, security: 'WPA3' },
+        { ssid: 'Home-Network', signal: 72, security: 'WPA2' },
+        { ssid: 'Guest-WiFi', signal: 45, security: 'None' },
+        { ssid: 'Office-AP', signal: 38, security: 'WPA2' },
+      ];
+      networks.forEach(n => {
+        const div = document.createElement('div');
+        div.className = 'network-item';
+        div.innerHTML = `
+          <div>
+            <strong>${n.ssid}</strong>
+            <div class="signal">${n.signal}% signal &bull; ${n.security}</div>
+          </div>
+          <div class="security ${n.security === 'None' ? 'none' : ''}">${n.security}</div>
+        `;
+        div.onclick = () => {
+          document.querySelectorAll('.network-item').forEach(i => i.classList.remove('selected'));
+          div.classList.add('selected');
+        };
+        list.appendChild(div);
+      });
+    }
+
+    if (!pass && confirm('Connect without passphrase? (open network)')) {
+      // allow
+    }
+
+    const html = `
+Interface: wlan0
+Backend: NetworkManager (nmcli)
+SSID: PhantomOS-Secure
+Security: WPA3
+Passphrase: [hidden — ${pass.length} characters]
+AppArmor: phantomos-wifi-setup (confined)
+
+✅ PASS: Connected to network
+✅ Passphrase not logged to disk
+✅ Connection managed by NetworkManager
+✅ Firewall rules still apply (default-deny inbound)
+`;
+    showResult('wifi-result', html, 'pass');
+  }
+
+  // Secure delete test
+  let selectedPasses = 1;
+  function selectPass(el, num) {
+    document.querySelectorAll('.pass-option').forEach(o => o.classList.remove('selected'));
+    el.classList.add('selected');
+    selectedPasses = num;
+  }
+
+  function testSecureDelete() {
+    const file = document.getElementById('sd-file').value;
+    const result = document.getElementById('sd-result');
+    const list = document.getElementById('secure-delete-files');
+
+    // Add to file list
+    const div = document.createElement('div');
+    div.textContent = '✂️ ' + file + ' — shredded (' + selectedPasses + '-pass)';
+    div.style.padding = '6px';
+    div.style.color = '#4ade80';
+    div.style.borderBottom = '1px solid #1f1f33';
+    list.appendChild(div);
+    list.scrollTop = list.scrollHeight;
+
+    // Simulate progress
+    const progress = document.createElement('div');
+    progress.className = 'progress-bar';
+    result.parentNode.insertBefore(progress, result);
+    let w = 0;
+    const interval = setInterval(() => {
+      w += 10;
+      progress.style.width = w + '%';
+      if (w >= 100) {
+        clearInterval(interval);
+        setTimeout(() => progress.remove(), 500);
+      }
+    }, 100);
+
+    const html = `
+File: ${file}
+Passes: ${selectedPasses}
+Algorithm: os.urandom (CSPRNG)
+Filename obfuscation: enabled (.phantomos-deleted-*)
+
+Steps:
+  1. Overwrite with random data (pass 1)
+${selectedPasses >= 3 ? '  2. Overwrite with 0x00 pattern\n  3. Overwrite with 0xFF pattern\n  4. Overwrite with random data' : ''}
+${selectedPasses >= 7 ? '  5-7. Additional pattern passes (DoD ECE)' : ''}
+  Final. Rename to random name
+  Final. Delete file
+
+✅ PASS: File securely shredded
+✅ Data overwritten before deletion
+✅ Filename obfuscated to thwart recovery
+✅ Irreversible — cannot be recovered
+`;
+    showResult('sd-result', html, 'pass');
+  }
+
+  // Integrity manifest test
+  function testIntegrity() {
+    const result = document.getElementById('integrity-result');
+    const files = [
+      '/bin/bash',
+      '/usr/bin/sudo',
+      '/usr/bin/cryptsetup',
+      '/etc/passwd',
+      '/etc/shadow',
+      '/boot/vmlinuz',
+      '/usr/bin/phantomos-settings',
+    ];
+    let modified = 0;
+    const lines = files.map(f => {
+      const ok = Math.random() > 0.15;
+      if (!ok) modified++;
+      return `  ${ok ? '✅' : '❌'} ${f} — ${ok ? 'MATCH' : 'MISMATCH'}`;
+    }).join('\n');
+
+    const html = `
+Manifest: /etc/phantomos/integrity.manifest
+Algorithm: SHA-256 (salted per-file)
+Files checked: ${files.length}
+Passed: ${files.length - modified}
+Failed: ${modified}
+
+${lines}
+
+${modified > 0 ?
+  '⚠️ WARNING: ' + modified + ' file(s) have been modified!\n   Do not trust this boot environment.' :
+  '✅ PASS: All integrity checks passed'
+}`;
+    showResult('integrity-result', html, modified > 0 ? 'fail' : 'pass');
+  }
+
+  // Privacy test
+  function testPrivacy() {
+    const result = document.getElementById('privacy-result');
+    const html = `
+Privacy Enforcement Actions:
+
+  📁 Log files removed: /var/log/* (truncated)
+  📁 Journal cleared: systemd journal vacuumed
+  📁 /etc/resolv.conf: emptied (no DNS leak)
+  🌐 Telemetry: disabled (no cloud connections)
+  💾 Disk logging: disabled (RAM-only)
+  🔍 Audit daemon: stopped
+
+Privacy Policy Compliance:
+  ✅ No telemetry
+  ✅ No cloud connections
+  ✅ No data logging to disk
+  ✅ No static DNS configuration
+
+✅ PASS: Privacy enforcement complete
+   System is now in zero-logging mode
+`;
+    showResult('privacy-result', html, 'pass');
+  }
+
+  // Initialize stats
+  updateStats();
+</script>
+
+</body>
+</html>

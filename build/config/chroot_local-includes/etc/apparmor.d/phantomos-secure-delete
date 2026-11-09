@@ -1,0 +1,33 @@
+#include <tunables/global>
+
+/usr/bin/phantomos-secure-delete {
+  #include <abstractions/base>
+  #include <abstractions/gnome>
+  #include <abstractions/X>
+
+  # PhantomOS Secure Delete — file shredding tool
+  # Needs read/write access to user-selected files only.
+  # No system file modification, no network access.
+
+  /usr/bin/phantomos-secure-delete mr,
+  /usr/bin/gtk3-node-modules mr,
+  /usr/lib/x86_64-linux-gnu/** mr,
+  /usr/share/glib-2.0/schemas/** mr,
+  /usr/share/icons/** mr,
+  /usr/share/themes/** mr,
+  /usr/share/fonts/** mr,
+  /usr/share/phantomos/** mr,
+
+  # User-selected files for shredding (read + write to overwrite)
+  @{HOME}/** rw,
+
+  # No write access to system files
+  deny /etc/** w,
+  deny /var/** w,
+  deny /usr/** w,
+  deny /bin/** w,
+  deny /sbin/** w,
+
+  # No network access
+  network deny all,
+}

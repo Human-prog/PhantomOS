@@ -1,0 +1,42 @@
+#include <tunables/global>
+
+/usr/bin/tor {
+  #include <abstractions/base>
+  #include <abstractions/nameservice>
+
+  # PhantomOS Tor anonymity proxy
+  # Tor is a client-only proxy — no relay/exit node mode
+  # Needs network access to connect to the Tor network
+  # Reads /etc/tor/torrc, writes to /var/lib/tor
+
+  /usr/bin/tor mr,
+  /usr/bin/gtk3-node-modules mr,
+  /usr/lib/x86_64-linux-gnu/** mr,
+  /usr/share/glib-2.0/schemas/** mr,
+  /usr/share/fonts/** mr,
+
+  # Tor configuration (read-only)
+  /etc/tor/torrc mr,
+
+  # Tor data directory (read/write)
+  /var/lib/tor/** rwk,
+
+  # Runtime directory
+  /run/tor/** rwk,
+
+  # DNS resolution
+  /etc/hosts mr,
+  /etc/resolv.conf mr,
+  /run/systemd/resolve/stub-resolv.conf mr,
+
+  # Network access to Tor network (entry guards, directory authorities)
+  network tcp,
+  network udp,
+
+  # No write to system files
+  deny /etc/** w,
+  deny /var/** w,
+  deny /usr/** w,
+  deny /bin/** w,
+  deny /sbin/** w,
+}

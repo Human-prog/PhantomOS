@@ -1,0 +1,157 @@
+#!/usr/bin/env bash
+#
+# phantomos-sysctl-harden — PhantomOS Kernel Parameter Hardening
+#
+# Applies secure sysctl kernel parameters at boot to harden the
+# networking stack and protect against common kernel-level attacks.
+#
+# Security model compliance:
+#   - No custom cryptography — uses standard Linux kernel sysctl
+#   - All settings are read-only and non-destructive
+#   - Applied via systemd service on boot
+#
+# Usage:
+#   phantomos-sysctl-harden apply    — Apply all hardening parameters
+#   phantomos-sysctl-harden show     — Show current effective values
+#   phantomos-sysctl-harden save     — Save to /etc/sysctl.d/99-phantomos.conf
+#
+
+set -euo pipefail
+
+CONF_DIR="/etc/sysctl.d"
+CONF_FILE="${CONF_DIR}/99-phantomos.conf"
+
+# Hardened sysctl parameters for PhantomOS
+# All values are documented kernel parameters (no custom crypto)
+declare -A SYSCTL_SETTINGS=(
+    # --- Network hardening ---
+    # Disable IP forwarding (router mode off)
+    ["net.ipv4.ip_forward"]="0"
+    ["net.ipv6.conf.all.forwarding"]="0"
+
+    # Disable source routing
+    ["net.ipv4.conf.all.accept_source_route"]="0"
+    ["net.ipv4.conf.default.accept_source_route"]="0"
+
+    # Enable reverse path filtering (anti-spoofing)
+    ["net.ipv4.conf.all.rp_filter"]="1"
+    ["net.ipv4.conf.default.rp_filter"]="1"
+
+    # Disable ICMP redirects (accepting them can be used for MITM)
+    ["net.ipv4.conf.all.accept_redirects"]="0"
+    ["net.ipv4.conf.default.accept_redirects"]="0"
+    ["net.ipv4.conf.all.secure_redirects"]="0"
+    ["net.ipv4.conf.default.secure_redirects"]="0"
+    ["net.ipv6.conf.all.accept_redirects"]="0"
+    ["net.ipv6.conf.default.accept_redirects"]="0"
+
+    # Disable ICMP echo ignores (respond to ping but limit rate)
+    ["net.ipv4.icmp_echo_ignore_all"]="0"
+    ["net.ipv4.icmp_ratelimit"]="100"
+
+    # Disable broadcast/multicast echo responses (Smurf protection)
+    ["net.ipv4.icmp_echo_ignore_broadcasts"]="1"
+
+    # Log suspicious packets (martian sources)
+    ["net.ipv4.conf.all.log_martians"]="1"
+    ["net.ipv4.conf.default.log_martians"]="1"
+
+    # TCP hardening
+    ["net.ipv4.tcp_syncookies"]="1"
+    ["net.ipv4.tcp_timestamps"]="0"           # Don't leak uptime via timestamps
+    ["net.ipv4.tcp_rfc1337"]="1"             # Protect against TIME-WAIT assassination
+    ["net.ipv4.conf.all.arp_ignore"]="1"     # Only reply to ARP for local IPs
+    ["net.ipv4.conf.all.arp_announce"]="2"   # Only announce local IPs
+
+    # IPv6 privacy
+    ["net.ipv6.conf.all.use_tempaddr"]="2"   # Prefer temporary addresses
+    ["net.ipv6.conf.default.use_tempaddr"]="2"
+
+    # Kernel hardening
+    ["kernel.yama.ptrace_scope"]="1"         # Restrict ptrace (attach to processes)
+    ["kernel.kptr_restrict"]="2"             # Hide kernel pointers
+    ["kernel.dmesg_restrict"]="1"            # Restrict dmesg to root
+    ["kernel.unprivileged_userns_clone"]="0" # Disable unprivileged user namespaces
+    ["vm.mmap_min_addr"]="65536"             # Protect against NULL pointer dereference
+)
+
+# ---------------------------------------------------------------------------
+# Functions
+# ---------------------------------------------------------------------------
+
+cmd_apply() {
+    echo "Applying PhantomOS kernel hardening parameters..."
+    local applied=0
+    local failed=0
+
+    for key in "${!SYSCTL_SETTINGS[@]}"; do
+        local value="${SYSCTL_SETTINGS[$key]}"
+        if sysctl -w "${key}=${value}" >/dev/null 2>&1; then
+            echo "  OK: ${key} = ${value}"
+            applied=$((applied + 1))
+        else
+            echo "  FAIL: ${key} = ${value} (may not be available on this kernel)"
+            failed=$((failed + 1))
+        fi
+    done
+
+    echo ""
+    echo "Applied: ${applied}, Failed: ${failed}"
+    if [ "$failed" -gt 0 ]; then
+        return 1
+    fi
+    return 0
+}
+
+cmd_show() {
+    echo "Current PhantomOS-relevant sysctl values:"
+    echo ""
+    for key in "${!SYSCTL_SETTINGS[@]}"; do
+        local value
+        value=$(sysctl -n "${key}" 2>/dev/null || echo "N/A")
+        echo "  ${key} = ${value}"
+    done
+}
+
+cmd_save() {
+    mkdir -p "$CONF_DIR"
+
+    {
+        echo "# PhantomOS kernel hardening parameters"
+        echo "# Applied by phantomos-sysctl-harden"
+        echo "# Do not edit manually — regenerate with: phantomos-sysctl-harden save"
+        echo ""
+        for key in $(printf '%s\n' "${!SYSCTL_SETTINGS[@]}" | sort); do
+            echo "${key} = ${SYSCTL_SETTINGS[$key]}"
+        done
+    } > "$CONF_FILE"
+
+    chmod 0644 "$CONF_FILE"
+    echo "Saved hardening configuration to ${CONF_FILE}"
+}
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+case "${1:-apply}" in
+    apply)
+        cmd_apply
+        ;;
+    show)
+        cmd_show
+        ;;
+    save)
+        cmd_save
+        ;;
+    *)
+        echo "Usage: $0 {apply|show|save}"
+        echo ""
+        echo "  apply  — Apply all hardening parameters (requires root)"
+        echo "  show   — Show current effective values"
+        echo "  save   — Save configuration to /etc/sysctl.d/99-phantomos.conf"
+        exit 1
+        ;;
+esac
+
+exit 0

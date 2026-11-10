@@ -135,3 +135,13 @@ apparmor-utils
 # sbsigntool: Sign boot components for UEFI Secure Boot
 # ---------------------------------------------------------------------------
 sbsigntool
+
+# ---------------------------------------------------------------------------
+# Tor Anonymity Proxy (Phase 6)
+# tor: The Onion Router — system-wide anonymity proxy
+# torsocks: Force applications to use Tor SOCKS proxy
+# curl: Test connectivity through Tor
+# ---------------------------------------------------------------------------
+tor
+torsocks
+curl

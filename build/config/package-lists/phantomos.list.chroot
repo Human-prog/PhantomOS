@@ -133,8 +133,10 @@ apparmor-utils
 # ---------------------------------------------------------------------------
 # Secure Boot (Phase 5+)
 # sbsigntool: Sign boot components for UEFI Secure Boot
+# openssl: Generate MOK key pairs for Secure Boot signing
 # ---------------------------------------------------------------------------
 sbsigntool
+openssl
 
 # ---------------------------------------------------------------------------
 # Tor Anonymity Proxy (Phase 6)

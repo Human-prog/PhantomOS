@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=PhantomOS USB Kill Switch
+Comment=Auto-lock/suspend when boot USB is removed
+Exec=phantomos-usb-kill-switch
+Icon=drive-removable-media
+Terminal=false
+Type=Application
+Categories=System;Settings;Security;
+Keywords=usb;kill;switch;lock;suspend;security;

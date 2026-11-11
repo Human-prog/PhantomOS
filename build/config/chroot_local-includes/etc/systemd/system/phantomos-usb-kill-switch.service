@@ -1,0 +1,17 @@
+[Unit]
+Description=PhantomOS USB Kill Switch Daemon
+After=network.target phantomos-usb-monitor.service
+Wants=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/phantomos-usb-kill-switch daemon
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/run
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

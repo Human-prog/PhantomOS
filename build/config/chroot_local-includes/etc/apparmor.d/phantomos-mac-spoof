@@ -1,0 +1,34 @@
+#include <tunables/global>
+
+/usr/bin/phantomos-mac-spoof {
+  #include <abstractions/base>
+  #include <abstractions/gnome>
+  #include <abstractions/X>
+
+  # PhantomOS MAC Address Spoof — randomizes interface MAC
+  # Needs to configure network interfaces (ip link)
+  # No network access needed for MAC spoofing itself
+
+  /usr/bin/phantomos-mac-spoof mr,
+  /usr/bin/gtk3-node-modules mr,
+  /usr/lib/x86_64-linux-gnu/** mr,
+  /usr/share/glib-2.0/schemas/** mr,
+  /usr/share/icons/** mr,
+  /usr/share/themes/** mr,
+  /usr/share/fonts/** mr,
+  /usr/share/phantomos/** mr,
+
+  # Network interface configuration
+  /usr/bin/ip mr,
+  /sys/class/net/** rw,
+
+  # No write to system files
+  deny /etc/** w,
+  deny /var/** w,
+  deny /usr/** w,
+  deny /bin/** w,
+  deny /sbin/** w,
+
+  # No network access (MAC spoofing doesn't need it)
+  network deny all,
+}

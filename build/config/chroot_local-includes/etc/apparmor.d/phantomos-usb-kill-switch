@@ -1,0 +1,47 @@
+#include <tunables/global>
+
+/usr/bin/phantomos-usb-kill-switch {
+  #include <abstractions/base>
+  #include <abstractions/gnome>
+  #include <abstractions/X>
+
+  # PhantomOS USB Kill Switch — monitors boot USB removal
+  # Needs sysfs and udev access for device monitoring
+  # Can lock session and trigger system suspend
+
+  /usr/bin/phantomos-usb-kill-switch mr,
+  /usr/bin/gtk3-node-modules mr,
+  /usr/lib/x86_64-linux-gnu/** mr,
+  /usr/share/glib-2.0/schemas/** mr,
+  /usr/share/icons/** mr,
+  /usr/share/themes/** mr,
+  /usr/share/fonts/** mr,
+  /usr/share/phantomos/** mr,
+
+  # Device monitoring (read-only)
+  /sys/block/** mr,
+  /sys/bus/usb/** mr,
+  /sys/class/** mr,
+  /proc/cmdline mr,
+  /proc/mounts mr,
+
+  # udev events
+  /run/udev/** mr,
+
+  # Session lock / suspend
+  /usr/bin/dm-tool mr,
+  /usr/bin/systemctl mr,
+
+  # Runtime PID file
+  /run/phantomos-usb-kill-switch.pid rw,
+
+  # No write to system files
+  deny /etc/** w,
+  deny /var/** w,
+  deny /usr/** w,
+  deny /bin/** w,
+  deny /sbin/** w,
+
+  # No network access
+  network deny all,
+}

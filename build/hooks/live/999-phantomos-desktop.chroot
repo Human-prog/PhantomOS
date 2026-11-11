@@ -28,12 +28,19 @@
 #   - /usr/share/applications/phantomos-secure-delete.desktop
 #   - /usr/bin/phantomos-tor-proxy
 #   - /usr/share/applications/phantomos-tor-proxy.desktop
+#   - /usr/bin/phantomos-usb-kill-switch
+#   - /usr/share/applications/phantomos-usb-kill-switch.desktop
+#   - /usr/bin/phantomos-mac-spoof
+#   - /usr/share/applications/phantomos-mac-spoof.desktop
 #   - /etc/apparmor.d/phantomos-wifi-setup
 #   - /etc/apparmor.d/phantomos-secure-delete
 #   - /etc/apparmor.d/phantomos-tor
+#   - /etc/apparmor.d/phantomos-usb-kill-switch
+#   - /etc/apparmor.d/phantomos-mac-spoof
 #   - /etc/systemd/system/phantomos-firstboot.service
 #   - /etc/systemd/system/phantomos-sysctl-harden.service
 #   - /etc/systemd/system/phantomos-tor.service
+#   - /etc/systemd/system/phantomos-usb-kill-switch.service
 # 
 # This hook configures XFCE defaults (wallpaper, window manager, panel)
 # via xfconf XML files in /etc/xdg/xfce4/.
@@ -100,6 +107,8 @@ cat > /etc/xdg/xfce4/panel/default.xml <<'EOF'
         <value>phantomos-wifi-setup.desktop</value>
         <value>phantomos-secure-delete.desktop</value>
         <value>phantomos-tor-proxy.desktop</value>
+        <value>phantomos-usb-kill-switch.desktop</value>
+        <value>phantomos-mac-spoof.desktop</value>
       </property>
     </plugin>
     <plugin id="10" type="separator">
@@ -126,6 +135,8 @@ chmod 0755 /usr/bin/phantomos-wifi-setup 2>/dev/null || true
 chmod 0755 /usr/bin/phantomos-secure-delete 2>/dev/null || true
 chmod 0755 /usr/bin/phantomos-tor-proxy 2>/dev/null || true
 chmod 0755 /usr/bin/phantomos-sysctl-harden 2>/dev/null || true
+chmod 0755 /usr/bin/phantomos-usb-kill-switch 2>/dev/null || true
+chmod 0755 /usr/bin/phantomos-mac-spoof 2>/dev/null || true
 
 # Install AppArmor profiles (already in place via chroot_local-includes)
 # Make them readable and validate syntax
@@ -150,5 +161,9 @@ ln -sf /etc/systemd/system/phantomos-sysctl-harden.service \
 # Enable Tor proxy service
 ln -sf /etc/systemd/system/phantomos-tor.service \
     /etc/systemd/system/multi-user.target.wants/phantomos-tor.service 2>/dev/null || true
+
+# Enable USB kill switch service
+ln -sf /etc/systemd/system/phantomos-usb-kill-switch.service \
+    /etc/systemd/system/multi-user.target.wants/phantomos-usb-kill-switch.service 2>/dev/null || true
 
 exit 0

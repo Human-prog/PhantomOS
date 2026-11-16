@@ -10,7 +10,7 @@ Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true
 ProtectSystem=strict
-ReadWritePaths=/run
+ReadWritePaths=/run /dev
 PrivateTmp=true
 
 [Install]

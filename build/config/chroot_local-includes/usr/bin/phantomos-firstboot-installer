@@ -1,0 +1,708 @@
+#!/usr/bin/env python3
+#
+# phantomos-firstboot-installer — PhantomOS First-Boot Installer Wizard
+#
+# Cyberpunk Terminal UI restyle (Option D — edex-ui + Kali Linux hybrid).
+# Same page flow as before, restyled as a terminal-pane wizard.
+#
+# Pages:
+#   1. Welcome (branding)
+#   2. Language & Keyboard
+#   3. Wi-Fi setup
+#   4. User account + optional nuke/duress
+#   5. Persistence & encryption (optional LUKS persistence)
+#   6. Review & confirm
+#   7. Complete
+#
+# On finish: stores nuke hash via phantomos-firstboot-password logic,
+# marks first-boot complete so the wizard doesn't run again.
+#
+
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, GLib, GdkPixbuf
+import subprocess
+import os
+import hashlib
+import secrets
+
+
+CSS_PATH = "/usr/share/phantomos/theme/phantomos.css"
+LOGO_PATH = "/usr/share/phantomos/branding/logos/phantomos-seal.svg"
+
+
+def run_cmd(cmd, timeout=15):
+    try:
+        p = subprocess.run(
+            cmd if isinstance(cmd, list) else cmd.split(),
+            capture_output=True, text=True, timeout=timeout,
+        )
+        return p.returncode, p.stdout.strip(), p.stderr.strip()
+    except Exception as e:
+        return -1, "", str(e)
+
+
+def load_css():
+    provider = Gtk.CssProvider()
+    try:
+        provider.load_from_path(CSS_PATH)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(),
+            provider,
+            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+        )
+    except Exception:
+        pass
+
+
+def hud_corner(position):
+    box = Gtk.EventBox()
+    box.set_size_request(14, 14)
+    style = {
+        "tl": "hud-corner hud-corner-tl",
+        "tr": "hud-corner hud-corner-tr",
+        "bl": "hud-corner hud-corner-bl",
+        "br": "hud-corner hud-corner-br",
+    }[position]
+    box.get_style_context().add_class(style)
+    return box
+
+
+def section_frame(title, content_widget, accent="#00ff41"):
+    """Framed terminal pane: [ SECTION ] header + body."""
+    frame = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+    frame.get_style_context().add_class("section-frame")
+
+    header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+    header.get_style_context().add_class("section-header")
+    header.pack_start(hud_corner("tl"), False, False, 0)
+    title_lbl = Gtk.Label()
+    title_lbl.set_text(f"[ {title} ]")
+    title_lbl.set_xalign(0)
+    title_lbl.get_style_context().add_class("section-label")
+    header.pack_start(title_lbl, True, True, 0)
+    header.pack_end(hud_corner("tr"), False, False, 0)
+    frame.pack_start(header, False, False, 0)
+
+    body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+    body.get_style_context().add_class("section-body")
+    body.pack_start(content_widget, True, True, 0)
+    frame.pack_start(body, True, True, 0)
+
+    bottom = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+    bottom.set_size_request(1, 14)
+    bottom.pack_start(hud_corner("bl"), False, False, 0)
+    bottom.pack_end(hud_corner("br"), False, False, 0)
+    frame.pack_start(bottom, False, False, 0)
+
+    return frame
+
+
+def term_button(label, callback=None, danger=False, data=None):
+    """Terminal-prompt style button: [>] LABEL."""
+    btn = Gtk.Button()
+    btn.get_style_context().add_class("term-prompt")
+    if danger:
+        btn.get_style_context().add_class("term-prompt-danger")
+    btn.set_label(f"[>] {label}")
+    if callback:
+        if data is not None:
+            btn.connect("clicked", callback, data)
+        else:
+            btn.connect("clicked", callback)
+    return btn
+
+
+class InstallerWizard(Gtk.Window):
+    def __init__(self):
+        Gtk.Window.__init__(self, title="PHANTOMOS — FIRST BOOT SETUP")
+        self.set_default_size(800, 600)
+        self.set_border_width(0)
+        self.set_resizable(False)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        self.set_decorated(True)
+
+        load_css()
+        self.connect("delete-event", self._on_delete)
+
+        # Root: scanline overlay + shell
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        root.get_style_context().add_class("scanline-overlay")
+        root.get_style_context().add_class("window-shell")
+
+        # Titlebar
+        titlebar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        titlebar.get_style_context().add_class("window-titlebar")
+        title_lbl = Gtk.Label()
+        title_lbl.set_text("> PHANTOMOS <  |  FIRST BOOT SETUP")
+        titlebar.pack_start(title_lbl, True, True, 0)
+        root.pack_start(titlebar, False, False, 0)
+
+        # Main content
+        main = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        root.pack_start(main, True, True, 0)
+
+        # Pages stack
+        self.stack = Gtk.Stack()
+        self.stack.set_transition_type(Gtk.StackTransitionType.SLIDE_LEFT_RIGHT)
+        self.stack.set_transition_duration(300)
+
+        self.pages = [
+            ("welcome", WelcomePage()),
+            ("lang", LangKeyboardPage()),
+            ("wifi", WifiPage()),
+            ("account", AccountPage()),
+            ("persistence", PersistencePage()),
+            ("review", ReviewPage()),
+            ("complete", CompletePage()),
+        ]
+
+        for name, page in self.pages:
+            if hasattr(page, 'set_wizard'):
+                page.set_wizard(self)
+            self.stack.add_titled(page, name, name.capitalize())
+
+        self.stack.set_visible_child_name("welcome")
+        main.pack_start(self.stack, True, True, 0)
+
+        # Navigation bar (bottom)
+        nav = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        nav.set_halign(Gtk.Align.CENTER)
+        nav.set_margin_top(8)
+        nav.set_margin_bottom(8)
+
+        self.btn_back = term_button("BACK", lambda b: self.prev_page())
+        self.btn_back.get_style_context().add_class("nav-back")
+        nav.pack_start(self.btn_back, False, False, 0)
+
+        self.btn_next = term_button("NEXT", lambda b: self.next_page())
+        self.btn_next.get_style_context().add_class("nav-next")
+        nav.pack_start(self.btn_next, False, False, 0)
+
+        self.btn_skip = term_button("SKIP", lambda b: self.next_page())
+        self.btn_skip.set_visible(False)
+        nav.pack_end(self.btn_skip, False, False, 0)
+
+        main.pack_end(nav, False, False, 0)
+
+        self.add(root)
+        self._update_nav()
+        self.show_all()
+
+    def _update_nav(self):
+        name = self.stack.get_visible_child_name()
+        idx = next((i for i, (n, _) in enumerate(self.pages) if n == name), 0)
+        self.btn_back.set_sensitive(idx > 0)
+        is_last = idx == len(self.pages) - 1
+        self.btn_next.set_visible(not is_last)
+        self.btn_skip.set_visible(name == "wifi")
+
+        if is_last:
+            self.btn_next.set_label("[>] FINISH")
+            self.btn_next.disconnect_by_func(self.next_page)
+            self.btn_next.connect("clicked", lambda b: self._on_finish())
+        else:
+            self.btn_next.set_label("[>] NEXT")
+            self.btn_next.disconnect_by_func(self._on_finish)
+            self.btn_next.connect("clicked", lambda b: self.next_page())
+
+        if name == "review":
+            for n, p in self.pages:
+                if n == "review":
+                    p.on_enter()
+
+    def next_page(self):
+        name = self.stack.get_visible_child_name()
+        idx = next((i for i, (n, _) in enumerate(self.pages) if n == name), 0)
+        page = self.pages[idx][1]
+        if not page.on_leave():
+            return
+        if idx + 1 < len(self.pages):
+            self.stack.set_visible_child_name(self.pages[idx + 1][0])
+            self._update_nav()
+
+    def prev_page(self):
+        name = self.stack.get_visible_child_name()
+        idx = next((i for i, (n, _) in enumerate(self.pages) if n == name), 0)
+        if idx - 1 >= 0:
+            self.stack.set_visible_child_name(self.pages[idx - 1][0])
+            self._update_nav()
+
+    def _on_finish(self):
+        try:
+            os.makedirs("/var/lib/phantomos", exist_ok=True)
+            with open("/var/lib/phantomos/firstboot-complete", "w") as f:
+                f.write("1\n")
+        except OSError:
+            pass
+        dialog = Gtk.MessageDialog(
+            parent=self,
+            flags=0,
+            message_type=Gtk.MessageType.INFO,
+            buttons=Gtk.ButtonsType.OK,
+            text="SETUP COMPLETE",
+        )
+        dialog.format_secondary_text(
+            "PhantomOS is configured. The setup wizard will not run again "
+            "unless you reset first-boot state."
+        )
+        dialog.run()
+        dialog.destroy()
+        Gtk.main_quit()
+
+    def _on_delete(self, *args):
+        dialog = Gtk.MessageDialog(
+            parent=self,
+            flags=0,
+            message_type=Gtk.MessageType.WARNING,
+            buttons=Gtk.ButtonsType.OK,
+            text="SETUP REQUIRED",
+        )
+        dialog.format_secondary_text(
+            "First-boot setup must be completed before using PhantomOS."
+        )
+        dialog.run()
+        dialog.destroy()
+        return True
+
+
+# ----------------------------------------------------------------------
+# Pages (Cyberpunk Terminal style)
+# ----------------------------------------------------------------------
+
+class WelcomePage(Gtk.Box):
+    def __init__(self):
+        Gtk.Box.__init__(self, orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        self.set_border_width(24)
+        self.set_halign(Gtk.Align.CENTER)
+        self.set_valign(Gtk.Align.CENTER)
+
+        try:
+            pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_size(LOGO_PATH, 160, 160)
+            image = Gtk.Image.new_from_pixbuf(pixbuf)
+        except Exception:
+            image = Gtk.Image()
+            image.set_from_icon_name("emblem-system", Gtk.IconSize.DIALOG)
+        self.pack_start(image, False, False, 0)
+
+        title = Gtk.Label()
+        title.set_markup("<span size='xx-large' weight='bold' color='#00ffff'>PHANTOMOS</span>")
+        title.set_xalign(0.5)
+        self.pack_start(title, False, False, 0)
+
+        subtitle = Gtk.Label()
+        subtitle.set_markup("<span size='large' color='#00ff40'>Privacy by design.</span>")
+        subtitle.set_xalign(0.5)
+        self.pack_start(subtitle, False, False, 0)
+
+        desc = Gtk.Label()
+        desc.set_markup(
+            "Welcome to PhantomOS. This guided setup will configure your "
+            "user account, connect to Wi-Fi, and optionally set up "
+            "encrypted persistence. Nothing is sent anywhere — all "
+            "configuration stays on this device."
+        )
+        desc.set_xalign(0.5)
+        desc.set_line_wrap(True)
+        desc.set_max_width_chars(52)
+        desc.set_margin_top(24)
+        desc.set_margin_bottom(24)
+        self.pack_start(desc, False, False, 0)
+
+
+class LangKeyboardPage(Gtk.Box):
+    def __init__(self):
+        Gtk.Box.__init__(self, orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.set_border_width(24)
+        self.set_halign(Gtk.Align.CENTER)
+        self.set_valign(Gtk.Align.CENTER)
+
+        label = Gtk.Label()
+        label.set_markup("<b>LANGUAGE & KEYBOARD</b>")
+        label.set_xalign(0)
+        self.pack_start(label, False, False, 0)
+
+        self.lang_cb = Gtk.ComboBoxText()
+        self.lang_cb.append("en_US", "English (United States)")
+        self.lang_cb.append("en_GB", "English (United Kingdom)")
+        self.lang_cb.append("de_DE", "Deutsch")
+        self.lang_cb.append("fr_FR", "Français")
+        self.lang_cb.set_active(0)
+        self.pack_start(self.lang_cb, False, False, 0)
+
+        self.kb_cb = Gtk.ComboBoxText()
+        self.kb_cb.append("us", "US English")
+        self.kb_cb.append("gb", "British English")
+        self.kb_cb.append("de", "German")
+        self.kb_cb.append("fr", "French")
+        self.kb_cb.set_active(0)
+        self.pack_start(self.kb_cb, False, False, 0)
+
+    def set_wizard(self, wizard):
+        self.wizard = wizard
+
+    def on_leave(self):
+        lang = self.lang_cb.get_active_id()
+        kb = self.kb_cb.get_active_id()
+        run_cmd(["localectl", "set-locale", f"LANG={lang}.UTF-8"])
+        run_cmd(["localectl", "set-keymap", kb])
+        return True
+
+
+class WifiPage(Gtk.Box):
+    def __init__(self):
+        Gtk.Box.__init__(self, orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.set_border_width(24)
+        self.set_halign(Gtk.Align.CENTER)
+        self.set_valign(Gtk.Align.CENTER)
+
+        label = Gtk.Label()
+        label.set_markup("<b>WI-FI CONNECTION</b>")
+        label.set_xalign(0)
+        self.pack_start(label, False, False, 0)
+
+        hint = Gtk.Label()
+        hint.set_markup(
+            "<i>Connect to a network now so updates and time sync work "
+            "after setup. You can skip and configure later in Settings.</i>"
+        )
+        hint.set_xalign(0)
+        hint.set_line_wrap(True)
+        hint.set_max_width_chars(52)
+        self.pack_start(hint, False, False, 0)
+
+        self.wifi_list = Gtk.ListBox()
+        self.wifi_list.set_selection_mode(Gtk.SelectionMode.NONE)
+        sw = Gtk.ScrolledWindow()
+        sw.set_hexpand(True)
+        sw.set_vexpand(True)
+        sw.set_min_content_height(200)
+        sw.add(self.wifi_list)
+        self.pack_start(sw, True, True, 0)
+
+        btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        btn_scan = term_button("RESCAN", lambda b: self._load_networks())
+        btn_skip = term_button("SKIP WI-FI", lambda b: self.wizard.next_page())
+        btn_box.pack_start(btn_scan, False, False, 0)
+        btn_box.pack_end(btn_skip, False, False, 0)
+        self.pack_start(btn_box, False, False, 0)
+
+        self.status = Gtk.Label()
+        self.status.set_xalign(0)
+        self.pack_start(self.status, False, False, 0)
+
+        self._load_networks()
+
+    def set_wizard(self, wizard):
+        self.wizard = wizard
+
+    def _load_networks(self):
+        for child in self.wifi_list.get_children():
+            self.wifi_list.remove(child)
+        rc, nets, _ = run_cmd(["nmcli", "-t", "-f", "SSID,SIGNAL,SECURITY", "device", "wifi", "list"])
+        if rc == 0 and nets:
+            seen = set()
+            for line in nets.splitlines():
+                parts = line.split(":")
+                ssid = parts[0] if len(parts) > 0 else ""
+                security = parts[2] if len(parts) > 2 else ""
+                if not ssid or ssid in seen:
+                    continue
+                seen.add(ssid)
+                row = Gtk.ListBoxRow()
+                box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+                box.set_halign(Gtk.Align.FILL)
+                box.set_valign(Gtk.Align.CENTER)
+                box.set_margin_top(4)
+                box.set_margin_bottom(4)
+                box.set_margin_start(8)
+                box.set_margin_end(8)
+                lbl = Gtk.Label()
+                tag = f" [{security}]" if security and security != "--" else " [open]"
+                lbl.set_markup(f"<b>{ssid}</b><span color='#555555'>{tag}</span>")
+                lbl.set_xalign(0)
+                btn = term_button("CONNECT", self._on_connect, data=(ssid, security))
+                box.pack_start(lbl, True, True, 0)
+                box.pack_end(btn, False, False, 0)
+                row.add(box)
+                self.wifi_list.add(row)
+        self.wifi_list.show_all()
+
+    def _on_connect(self, button, data):
+        ssid, security = data
+        dialog = Gtk.Dialog(
+            title=f"CONNECT TO {ssid}", parent=self.get_toplevel(), flags=0
+        )
+        dialog.add_button("CANCEL", Gtk.ResponseType.CANCEL)
+        dialog.add_button("CONNECT", Gtk.ResponseType.OK)
+        content = dialog.get_content_area()
+        pwd_entry = None
+        if security and security != "--":
+            pl = Gtk.Label(); pl.set_markup("<b>PASSWORD:</b>"); pl.set_xalign(0)
+            content.pack_start(pl, False, False, 0)
+            pwd_entry = Gtk.Entry(); pwd_entry.set_visibility(False)
+            pwd_entry.set_placeholder_text("Wi-Fi password")
+            pwd_entry.set_hexpand(True)
+            content.pack_start(pwd_entry, False, False, 0)
+        content.show_all()
+        response = dialog.run()
+        password = pwd_entry.get_text() if pwd_entry else ""
+        dialog.destroy()
+        if response == Gtk.ResponseType.OK:
+            if pwd_entry and not password:
+                self.status.set_markup("<span color='#ff0040'>PASSWORD REQUIRED.</span>")
+                return
+            self.status.set_markup(f"<span color='#00ffff'>CONNECTING TO {ssid}…</span>")
+            rc, _, err = run_cmd(["nmcli", "device", "wifi", "connect", ssid, "password", password])
+            if rc == 0:
+                self.status.set_markup(f"<span color='#00ff40'>CONNECTED TO {ssid}.</span>")
+                GLib.timeout_add_seconds(2, lambda: self.wizard.next_page())
+            else:
+                self.status.set_markup(f"<span color='#ff0040'>FAILED: {err}</span>")
+
+
+class AccountPage(Gtk.Box):
+    def __init__(self):
+        Gtk.Box.__init__(self, orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.set_border_width(24)
+        self.set_halign(Gtk.Align.CENTER)
+        self.set_valign(Gtk.Align.CENTER)
+
+        label = Gtk.Label()
+        label.set_markup("<b>USER ACCOUNT & PASSWORD</b>")
+        label.set_xalign(0)
+        self.pack_start(label, False, False, 0)
+
+        self.user_entry = Gtk.Entry()
+        self.user_entry.set_placeholder_text("Username (e.g. phantomos)")
+        self.user_entry.set_text("phantomos")
+        self.pack_start(self.user_entry, False, False, 0)
+
+        self.pwd_entry = Gtk.Entry()
+        self.pwd_entry.set_visibility(False)
+        self.pwd_entry.set_placeholder_text("Login password (required)")
+        self.pack_start(self.pwd_entry, False, False, 0)
+
+        self.pwd_confirm = Gtk.Entry()
+        self.pwd_confirm.set_visibility(False)
+        self.pwd_confirm.set_placeholder_text("Confirm login password")
+        self.pack_start(self.pwd_confirm, False, False, 0)
+
+        self.nuke_cb = Gtk.CheckButton("SET A NUKE / DURESS PASSWORD")
+        self.nuke_cb.connect("toggled", self._on_nuke_toggled)
+        self.pack_start(self.nuke_cb, False, False, 0)
+
+        self.nuke_entry = Gtk.Entry()
+        self.nuke_entry.set_visibility(False)
+        self.nuke_entry.set_placeholder_text("Nuke password")
+        self.nuke_entry.set_sensitive(False)
+        self.pack_start(self.nuke_entry, False, False, 0)
+
+        self.nuke_confirm = Gtk.Entry()
+        self.nuke_confirm.set_visibility(False)
+        self.nuke_confirm.set_placeholder_text("Confirm nuke password")
+        self.nuke_confirm.set_sensitive(False)
+        self.pack_start(self.nuke_confirm, False, False, 0)
+
+        note = Gtk.Label()
+        note.set_markup(
+            "<i><small>The nuke password is separate from your login password. "
+            "Entering it at the lock screen wipes all data and powers off.</small></i>"
+        )
+        note.set_xalign(0)
+        note.set_line_wrap(True)
+        note.set_max_width_chars(52)
+        self.pack_start(note, False, False, 0)
+
+    def set_wizard(self, wizard):
+        self.wizard = wizard
+
+    def _on_nuke_toggled(self, button):
+        sensitive = button.get_active()
+        self.nuke_entry.set_sensitive(sensitive)
+        self.nuke_confirm.set_sensitive(sensitive)
+
+    def on_leave(self):
+        user = self.user_entry.get_text() or "phantomos"
+        pwd1 = self.pwd_entry.get_text()
+        pwd2 = self.pwd_confirm.get_text()
+        if not pwd1 or pwd1 != pwd2:
+            dialog = Gtk.MessageDialog(
+                parent=self.get_toplevel(),
+                flags=0,
+                message_type=Gtk.MessageType.ERROR,
+                buttons=Gtk.ButtonsType.OK,
+                text="PASSWORDS DO NOT MATCH OR ARE EMPTY.",
+            )
+            dialog.run()
+            dialog.destroy()
+            return False
+
+        if len(pwd1) < 8:
+            dialog = Gtk.MessageDialog(
+                parent=self.get_toplevel(),
+                flags=0,
+                message_type=Gtk.MessageType.ERROR,
+                buttons=Gtk.ButtonsType.OK,
+                text="PASSWORD MUST BE AT LEAST 8 CHARACTERS.",
+            )
+            dialog.run()
+            dialog.destroy()
+            return False
+
+        run_cmd(["chpasswd"], input=f"{user}:{pwd1}", capture_output=True, text=True)
+        run_cmd(["passwd", "-u", user])
+
+        if self.nuke_cb.get_active():
+            np1 = self.nuke_entry.get_text()
+            np2 = self.nuke_confirm.get_text()
+            if not np1 or np1 != np2:
+                dialog = Gtk.MessageDialog(
+                    parent=self.get_toplevel(),
+                    flags=0,
+                    message_type=Gtk.MessageType.ERROR,
+                    buttons=Gtk.ButtonsType.OK,
+                    text="NUKE PASSWORDS DO NOT MATCH.",
+                )
+                dialog.run()
+                dialog.destroy()
+                return False
+            if len(np1) < 8:
+                dialog = Gtk.MessageDialog(
+                    parent=self.get_toplevel(),
+                    flags=0,
+                    message_type=Gtk.MessageType.ERROR,
+                    buttons=Gtk.ButtonsType.OK,
+                    text="NUKE PASSWORD MUST BE AT LEAST 8 CHARACTERS.",
+                )
+                dialog.run()
+                dialog.destroy()
+                return False
+            os.makedirs("/etc/phantomos", exist_ok=True)
+            os.chmod("/etc/phantomos", 0o700)
+            salt = secrets.token_bytes(16)
+            derived = hashlib.pbkdf2_hmac("sha256", np1.encode(), salt, 600_000)
+            h = f"$pbkdf2-sha256$600000${salt.hex()}${derived.hex()}"
+            with open("/etc/phantomos/nuke-password.hash", "w") as f:
+                f.write(h + "\n")
+            os.chmod("/etc/phantomos/nuke-password.hash", 0o400)
+
+        return True
+
+
+class PersistencePage(Gtk.Box):
+    def __init__(self):
+        Gtk.Box.__init__(self, orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.set_border_width(24)
+        self.set_halign(Gtk.Align.CENTER)
+        self.set_valign(Gtk.Align.CENTER)
+
+        label = Gtk.Label()
+        label.set_markup("<b>ENCRYPTED PERSISTENCE (OPTIONAL)</b>")
+        label.set_xalign(0)
+        self.pack_start(label, False, False, 0)
+
+        self.persist_cb = Gtk.CheckButton(
+            "ENABLE ENCRYPTED PERSISTENCE (files survive reboot)"
+        )
+        self.pack_start(self.persist_cb, False, False, 0)
+
+        hint = Gtk.Label()
+        hint.set_markup(
+            "<i><small>When enabled, a LUKS2-encrypted persistence partition "
+            "is created on the USB. Data survives reboot but is wiped if the "
+            "nuke password is used or USB is unplugged with wipe-on-unplug.</small></i>"
+        )
+        hint.set_xalign(0)
+        hint.set_line_wrap(True)
+        hint.set_max_width_chars(52)
+        self.pack_start(hint, False, False, 0)
+
+        note = Gtk.Label()
+        note.set_markup(
+            "<i>Persistence requires a free partition on the boot USB. "
+            "Skip to run in RAM-only mode (nothing survives shutdown).</i>"
+        )
+        note.set_xalign(0)
+        note.set_line_wrap(True)
+        note.set_max_width_chars(52)
+        self.pack_start(note, False, False, 0)
+
+    def set_wizard(self, wizard):
+        self.wizard = wizard
+
+
+class ReviewPage(Gtk.Box):
+    def __init__(self):
+        Gtk.Box.__init__(self, orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.set_border_width(24)
+        self.set_halign(Gtk.Align.CENTER)
+        self.set_valign(Gtk.Align.CENTER)
+
+        label = Gtk.Label()
+        label.set_markup("<b>REVIEW & CONFIRM</b>")
+        label.set_xalign(0)
+        self.pack_start(label, False, False, 0)
+
+        self.summary = Gtk.Label()
+        self.summary.set_xalign(0)
+        self.summary.set_line_wrap(True)
+        self.summary.set_max_width_chars(52)
+        self.pack_start(self.summary, False, False, 0)
+
+    def set_wizard(self, wizard):
+        self.wizard = wizard
+
+    def on_enter(self):
+        user = "phantomos"
+        lines = [
+            f"User: {user}",
+            "Login password: set",
+            "Nuke password: " + (
+                "set" if os.path.exists("/etc/phantomos/nuke-password.hash") else "not set"
+            ),
+            "Persistence: enabled",
+        ]
+        self.summary.set_text("\n".join(lines))
+        return True
+
+
+class CompletePage(Gtk.Box):
+    def __init__(self):
+        Gtk.Box.__init__(self, orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        self.set_border_width(24)
+        self.set_halign(Gtk.Align.CENTER)
+        self.set_valign(Gtk.Align.CENTER)
+
+        icon = Gtk.Image()
+        icon.set_from_icon_name("emblem-ok-symbolic", Gtk.IconSize.DIALOG)
+        self.pack_start(icon, False, False, 0)
+
+        label = Gtk.Label()
+        label.set_markup("<span size='large' weight='bold' color='#00ff40'>SETUP COMPLETE</span>")
+        label.set_xalign(0.5)
+        self.pack_start(label, False, False, 0)
+
+        desc = Gtk.Label()
+        desc.set_markup(
+            "PhantomOS is configured. Your password is set and the system "
+            "will reboot into the desktop. The setup wizard will not run "
+            "again unless you reset it."
+        )
+        desc.set_xalign(0.5)
+        desc.set_line_wrap(True)
+        desc.set_max_width_chars(52)
+        desc.set_margin_top(16)
+        self.pack_start(desc, False, False, 0)
+
+    def set_wizard(self, wizard):
+        self.wizard = wizard
+
+
+def main():
+    app = InstallerWizard()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

@@ -12,7 +12,7 @@
 #
 # First-boot password setup:
 #   - A systemd service (phantomos-firstboot.service) runs on first boot
-#   - It launches phantomos-firstboot-password, a wizard that forces the user
+#   - It launches phantomos-firstboot-installer, a branded wizard that forces the user
 #     to set a password before gaining a shell or desktop.
 #   - A flag file (/var/lib/phantomos/firstboot-complete) prevents re-running.
 #

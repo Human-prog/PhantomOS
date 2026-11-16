@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- PhantomOS Logo Concept 2: "Circuit Ghost"
+     Ghost silhouette built from circuit traces + node dots.
+     Tech/privacy aesthetic; works well on dark and light surfaces. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="ghostGrad2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#0b1021;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#171d2e;stop-opacity:1" />
+    </linearGradient>
+    <filter id="glow2" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="10" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" fill="none" />
+
+  <!-- Ghost outline (circuit trace path) -->
+  <path d="M256 96 C160 96 110 146 110 230 C110 290 170 340 256 360 C342 340 402 290 402 230 C402 146 352 96 256 96 Z"
+        fill="none" stroke="#22d3ee" stroke-width="5" stroke-linejoin="round" />
+
+  <!-- Ghost head curve -->
+  <path d="M150 150 Q256 110 362 150" fill="none" stroke="#22d3ee" stroke-width="5" stroke-linecap="round" />
+
+  <!-- Circuit traces inside ghost -->
+  <path d="M170 190 L256 190 L256 230 L342 230" fill="none" stroke="#22d3ee" stroke-width="3" stroke-linecap="round" />
+  <path d="M170 230 L210 230 L210 270 L256 270 L256 310 L342 310" fill="none" stroke="#22d3ee" stroke-width="3" stroke-linecap="round" />
+
+  <!-- Node dots -->
+  <circle cx="170" cy="190" r="6" fill="#22d3ee" />
+  <circle cx="256" cy="190" r="6" fill="#22d3ee" />
+  <circle cx="256" cy="230" r="6" fill="#22d3ee" />
+  <circle cx="342" cy="230" r="6" fill="#22d3ee" />
+  <circle cx="210" cy="230" r="6" fill="#22d3ee" />
+  <circle cx="210" cy="270" r="6" fill="#22d3ee" />
+  <circle cx="256" cy="270" r="6" fill="#22d3ee" />
+  <circle cx="256" cy="310" r="6" fill="#22d3ee" />
+  <circle cx="342" cy="310" r="6" fill="#22d3ee" />
+
+  <!-- Eye dots -->
+  <circle cx="210" cy="168" r="8" fill="#22d3ee" />
+  <circle cx="302" cy="168" r="8" fill="#22d3ee" />
+
+  <text x="256" y="470" font-family="Inter, sans-serif" font-size="22" font-weight="700"
+        fill="#22d3ee" text-anchor="middle" letter-spacing="3">P H A N T O M O S</text>
+</svg>

@@ -8,6 +8,7 @@
   # PhantomOS USB Kill Switch — monitors boot USB removal
   # Needs sysfs and udev access for device monitoring
   # Can lock session and trigger system suspend
+  # Wipe-on-unplug needs block-device write access (shred LUKS header)
 
   /usr/bin/phantomos-usb-kill-switch mr,
   /usr/bin/gtk3-node-modules mr,
@@ -17,6 +18,9 @@
   /usr/share/themes/** mr,
   /usr/share/fonts/** mr,
   /usr/share/phantomos/** mr,
+  /usr/bin/phantomos-nuke-wipe mr,
+  /usr/bin/shred mr,
+  /usr/bin/cryptsetup mr,
 
   # Device monitoring (read-only)
   /sys/block/** mr,
@@ -28,14 +32,23 @@
   # udev events
   /run/udev/** mr,
 
+  # Block device access for wipe-on-unplug (shred LUKS header)
+  /dev/** rw,
+  /dev/mapper/** rw,
+
   # Session lock / suspend
   /usr/bin/dm-tool mr,
   /usr/bin/systemctl mr,
 
   # Runtime PID file
   /run/phantomos-usb-kill-switch.pid rw,
+  /etc/phantomos/usb-kill-switch.conf rw,
 
-  # No write to system files
+  # Config read
+  /etc/phantomos/ nu,
+  /etc/phantomos/** r,
+
+  # No write to system files (except device paths above)
   deny /etc/** w,
   deny /var/** w,
   deny /usr/** w,

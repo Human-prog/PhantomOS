@@ -433,7 +433,7 @@ class PersistenceWizard(Gtk.Window):
 
         # Find a partition or create one
         # For automation, we look for the largest free partition or create one
-        rc, out, _ = run_cmd(f"fdisk -l {device}")
+        rc, out, _ = run_cmd(["fdisk", "-l", device])
         if rc != 0:
             self._show_error(f"Cannot read partition table on {device}")
             return
@@ -491,7 +491,7 @@ class PersistenceWizard(Gtk.Window):
         self.status.set_markup("<span color='orange'>Configuring persistence...</span>")
         mnt = "/mnt/phantomos-persistence"
         os.makedirs(mnt, exist_ok=True)
-        rc, out, err = run_cmd(f"mount /dev/mapper/phantomos-persistence {mnt}")
+        rc, out, err = run_cmd(["mount", "/dev/mapper/phantomos-persistence", mnt])
         if rc != 0:
             self._show_error(f"Mount failed: {err}")
             return
@@ -502,10 +502,10 @@ class PersistenceWizard(Gtk.Window):
             os.chmod(f"{mnt}/persistence.conf", 0o644)
         except OSError as e:
             self._show_error(f"Failed to write persistence.conf: {e}")
-            run_cmd(f"umount {mnt}")
+            run_cmd(["umount", mnt])
             return
 
-        run_cmd(f"umount {mnt}")
+        run_cmd(["umount", mnt])
 
         # Step 5: Close LUKS
         run_cmd("cryptsetup close phantomos-persistence")

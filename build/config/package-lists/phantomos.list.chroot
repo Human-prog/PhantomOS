@@ -147,3 +147,36 @@ openssl
 tor
 torsocks
 curl
+
+# ---------------------------------------------------------------------------
+# Hardware / firmware support (non-free-firmware archive area)
+# Required for WiFi, GPU, audio, CPU microcode, and other hardware.
+# ---------------------------------------------------------------------------
+firmware-linux
+firmware-iwlwifi
+firmware-realtek
+firmware-brcm80211
+firmware-atheros
+firmware-ath9k-htc
+firmware-amd-graphics
+firmware-misc-nonfree
+firmware-sof-signed
+firmware-ti-connectivity
+intel-microcode
+amd64-microcode
+alsa-firmware-loaders
+
+# ---------------------------------------------------------------------------
+# Secure Boot (Phase 5+)
+# sbsigntool: Sign boot components for UEFI Secure Boot
+# openssl: Generate MOK key pairs for Secure Boot signing
+# shim-signed: Microsoft-signed shim for UEFI Secure Boot chain
+# ---------------------------------------------------------------------------
+sbsigntool
+openssl
+shim-signed
+
+# ---------------------------------------------------------------------------
+# Local AI component (Phase 7 — optional)
+# ollama: Local LLM backend for phantomos-ai (read-only assistance)
+# NOTE: ollama is not in Debian bookworm repos; install separately post-build.

@@ -77,10 +77,10 @@ def get_memory_info():
 
 def get_dmesg_tail(lines=30):
     """Get the tail of dmesg output."""
-    rc, out, _ = run_cmd(f"dmesg | tail -n {lines}")
+    rc, out, _ = run_cmd(["dmesg"])
     if rc != 0:
         return "(dmesg not available)"
-    return out
+    return "\n".join(out.splitlines()[-lines:])
 
 
 def get_active_services(limit=20):

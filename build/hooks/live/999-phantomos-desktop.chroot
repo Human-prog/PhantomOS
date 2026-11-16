@@ -21,7 +21,7 @@
 #   - /usr/share/applications/phantomos-ai.desktop
 #   - /usr/bin/phantomos-firewall
 #   - /usr/bin/phantomos-persistence-auto
-#   - /usr/bin/phantomos-firstboot-password
+#   - /usr/bin/phantomos-firstboot-installer
 #   - /usr/bin/phantomos-wifi-setup
 #   - /usr/share/applications/phantomos-wifi-setup.desktop
 #   - /usr/bin/phantomos-secure-delete
@@ -130,7 +130,7 @@ chmod 0755 /usr/bin/phantomos-diagnostics 2>/dev/null || true
 chmod 0755 /usr/bin/phantomos-ai 2>/dev/null || true
 chmod 0755 /usr/bin/phantomos-firewall 2>/dev/null || true
 chmod 0755 /usr/bin/phantomos-persistence-auto 2>/dev/null || true
-chmod 0755 /usr/bin/phantomos-firstboot-password 2>/dev/null || true
+chmod 0755 /usr/bin/phantomos-firstboot-installer 2>/dev/null || true
 chmod 0755 /usr/bin/phantomos-wifi-setup 2>/dev/null || true
 chmod 0755 /usr/bin/phantomos-secure-delete 2>/dev/null || true
 chmod 0755 /usr/bin/phantomos-tor-proxy 2>/dev/null || true

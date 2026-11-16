@@ -1,0 +1,314 @@
+/* ============================================================================
+   PhantomOS — Cyberpunk Terminal Theme
+   edex-ui + Kali Linux hybrid aesthetic
+   Sharp edges, monospace, glowing borders, scanline overlay, dark by default
+   ============================================================================ */
+
+* {
+    font-family: "JetBrains Mono", "Ubuntu Mono", "DejaVu Sans Mono", monospace;
+    font-size: 13px;
+    color: #cccccc;
+    background-color: transparent;
+    border-radius: 0;
+    transition: none;
+}
+
+window {
+    background-color: #050505;
+}
+
+/* Scanline / CRT texture overlay applied to the root window */
+window .scanline-overlay {
+    background-image: linear-gradient(
+        rgba(18, 16, 16, 0) 50%,
+        rgba(0, 0, 0, 0.25) 50%,
+        rgba(0, 0, 0, 0.25)
+    );
+    background-size: 100% 4px;
+}
+
+/* ============ Terminal shell window ============ */
+.window-shell {
+    background-color: #050505;
+    border: 1px solid #1a1a1a;
+    border-radius: 0;
+}
+
+.window-titlebar {
+    background-color: #0a0a0a;
+    border-bottom: 1px solid #1a1a1a;
+    padding: 6px 12px;
+    color: #00ffff;
+    font-size: 14px;
+    font-weight: bold;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+}
+
+/* ============ Sidebar navigation (terminal pane) ============ */
+.sidebar-pane {
+    background-color: #0a0a0a;
+    border-right: 1px solid #1a1a1a;
+    min-width: 220px;
+}
+
+.sidebar-pane label,
+.sidebar-pane button {
+    color: #888888;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    border: none;
+    background: transparent;
+    text-align: left;
+    padding: 10px 16px;
+}
+
+.sidebar-pane button:checked,
+.sidebar-pane button:active,
+.sidebar-pane button:selected {
+    color: #00ffff;
+    background-color: #050505;
+    border-left: 3px solid #00ffff;
+}
+
+/* ============ Content area — framed terminal pane ============ */
+.content-pane {
+    background-color: #050505;
+    border: 1px solid #1a1a1a;
+}
+
+.content-pane:active {
+    border-color: #00ff41;
+}
+
+.section-frame {
+    border: 1px solid #1a1a1a;
+    padding: 0;
+}
+
+.section-header {
+    background-color: #0a0a0a;
+    border-bottom: 1px solid #1a1a1a;
+    padding: 6px 12px;
+    color: #00ff41;
+    font-size: 13px;
+    font-weight: bold;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.section-body {
+    padding: 12px;
+    background-color: #050505;
+}
+
+/* ============ Terminal prompt buttons ============ */
+.term-prompt {
+    color: #00ffff;
+    background-color: #050505;
+    border: 1px solid #00ffff;
+    border-radius: 0;
+    padding: 6px 14px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    min-width: 100px;
+}
+
+.term-prompt:hover {
+    background-color: #00ffff;
+    color: #050505;
+}
+
+.term-prompt:active {
+    background-color: #00cc00;
+    border-color: #00cc00;
+}
+
+.term-prompt-danger {
+    color: #ff0040;
+    border-color: #ff0040;
+}
+
+.term-prompt-danger:hover {
+    background-color: #ff0040;
+    color: #050505;
+}
+
+/* ============ HUD corner accents ============ */
+.hud-corner {
+    border: 1px solid #00ff41;
+    background: transparent;
+    width: 12px;
+    height: 12px;
+}
+
+.hud-corner-tl { border-top: 2px solid #00ff41; border-left: 2px solid #00ff41; }
+.hud-corner-tr { border-top: 2px solid #00ff41; border-right: 2px solid #00ff41; }
+.hud-corner-bl { border-bottom: 2px solid #00ff41; border-left: 2px solid #00ff41; }
+.hud-corner-br { border-bottom: 2px solid #00ff41; border-right: 2px solid #00ff41; }
+
+/* ============ Status lights ============ */
+.status-light {
+    border-radius: 6px;
+    min-width: 12px;
+    min-height: 12px;
+    margin-right: 6px;
+}
+
+.status-light-active {
+    background-color: #00ff41;
+    box-shadow: 0 0 8px #00ff41;
+}
+
+.status-light-inactive {
+    background-color: #222222;
+    border: 1px solid #333333;
+}
+
+.status-light-danger {
+    background-color: #ff0040;
+    box-shadow: 0 0 8px #ff0040;
+}
+
+/* ============ Switches (terminal toggle) ============ */
+switch {
+    color: #00ffff;
+    background-color: #1a1a1a;
+    border: 1px solid #333333;
+    border-radius: 0;
+}
+
+switch slider {
+    background-color: #050505;
+    border: 1px solid #00ffff;
+    border-radius: 0;
+}
+
+switch:checked {
+    color: #00ffff;
+    background-color: #00ffff;
+}
+
+switch:checked slider {
+    background-color: #050505;
+}
+
+/* ============ Entry fields (terminal input) ============ */
+entry {
+    color: #cccccc;
+    background-color: #050505;
+    border: 1px solid #1a1a1a;
+    border-radius: 0;
+    padding: 6px 10px;
+    caret-color: #00ffff;
+}
+
+entry:focus {
+    border-color: #00ffff;
+    background-color: #0a0a0a;
+}
+
+entry:disabled {
+    color: #444444;
+    background-color: #050505;
+}
+
+/* ============ Labels ============ */
+.section-label {
+    color: #888888;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+}
+
+.value-mono {
+    color: #00ffff;
+    font-family: "JetBrains Mono", monospace;
+}
+
+.value-danger {
+    color: #ff0040;
+}
+
+.value-success {
+    color: #00ff41;
+}
+
+/* ============ Notebook / tabs — hidden, we use sidebar instead ============ */
+notebook {
+    border: none;
+    background: transparent;
+}
+
+notebook tab {
+    background: transparent;
+    border: none;
+    color: transparent;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    margin: 0;
+}
+
+/* ============ List rows ============ */
+.list-box row {
+    border: none;
+    background: transparent;
+    padding: 8px 12px;
+}
+
+.list-box row:selected {
+    background-color: #0a0a0a;
+    border-left: 3px solid #00ffff;
+}
+
+/* ============ Dialogs ============ */
+dialog {
+    background-color: #050505;
+    border: 1px solid #1a1a1a;
+}
+
+dialog titlebar {
+    background-color: #0a0a0a;
+    border-bottom: 1px solid #1a1a1a;
+    color: #00ffff;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+}
+
+dialog button {
+    color: #00ffff;
+    border: 1px solid #00ffff;
+    background: #050505;
+    border-radius: 0;
+    padding: 6px 16px;
+}
+
+dialog button:hover {
+    background: #00ffff;
+    color: #050505;
+}
+
+/* ============ Progress bar ============ */
+progressbar trough {
+    background-color: #1a1a1a;
+    border: 1px solid #333333;
+    border-radius: 0;
+}
+
+progressbar progress {
+    background-color: #00ffff;
+    border-radius: 0;
+}
+
+/* ============ Tooltip ============ */
+tooltip {
+    background-color: #0a0a0a;
+    border: 1px solid #1a1a1a;
+    color: #cccccc;
+    font-size: 11px;
+    padding: 6px 10px;
+}

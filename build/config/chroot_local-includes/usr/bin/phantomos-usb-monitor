@@ -47,16 +47,20 @@ def read_file(path):
 def identify_boot_device():
     """Identify the boot device from live-boot sources."""
     # Method 1: /run/live/medium mount point
-    rc, out, _ = run_cmd("mount | grep ' /run/live/medium ' | head -1")
+    rc, out, _ = run_cmd(["mount"])
     if rc == 0 and out:
-        dev = out.split()[0]
-        return strip_partition(dev)
+        for line in out.splitlines():
+            if " /run/live/medium " in line:
+                dev = line.split()[0]
+                return strip_partition(dev)
 
     # Method 2: root filesystem device
-    rc, out, _ = run_cmd("mount | grep ' on / type ' | head -1")
+    rc, out, _ = run_cmd(["mount"])
     if rc == 0 and out:
-        dev = out.split()[0]
-        return strip_partition(dev)
+        for line in out.splitlines():
+            if " on / type " in line:
+                dev = line.split()[0]
+                return strip_partition(dev)
 
     # Method 3: /proc/cmdline boot parameter
     cmdline = read_file("/proc/cmdline")
@@ -259,7 +263,7 @@ class UsbMonitorWindow(Gtk.Window):
         self._log("Filesystems synced due to device unavailability")
 
         # Remount root read-only if possible (best-effort)
-        run_cmd("mount -o remount,ro / 2>/dev/null || true")
+        run_cmd(["mount", "-o", "remount,ro", "/"])
         self._log("Attempted remount of root read-only")
 
         # Show safe shutdown dialog
@@ -283,7 +287,7 @@ class UsbMonitorWindow(Gtk.Window):
         if response == Gtk.ResponseType.OK:
             # Safe shutdown
             self._log("Initiating safe shutdown")
-            subprocess.Popen(["systemctl", "poweroff"])
+            subprocess.run(["systemctl", "poweroff"], check=False)
 
     # ------------------------------------------------------------------
     # Monitoring loop (polling fallback)

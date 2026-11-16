@@ -177,7 +177,13 @@ class PhantomOSSettings(Gtk.Window):
         lines = []
 
         # Detect boot device from /proc/cmdline or mount
-        rc, boot_src, _ = run_cmd("mount | grep ' / ' | head -1")
+        rc, out, _ = run_cmd(["mount"])
+        boot_src = ""
+        if rc == 0 and out:
+            for line in out.splitlines():
+                if " on / " in line:
+                    boot_src = line
+                    break
         lines.append("Boot/live root:")
         if rc == 0 and boot_src:
             lines.append("  " + boot_src)
@@ -185,7 +191,13 @@ class PhantomOSSettings(Gtk.Window):
             lines.append("  (unknown)")
 
         # SquashFS read-only image
-        rc, sq, _ = run_cmd("mount | grep squashfs | head -1")
+        rc, out, _ = run_cmd(["mount"])
+        sq = ""
+        if rc == 0 and out:
+            for line in out.splitlines():
+                if "squashfs" in line:
+                    sq = line
+                    break
         lines.append("")
         lines.append("Immutable live OS (SquashFS, read-only):")
         if rc == 0 and sq:
@@ -194,7 +206,13 @@ class PhantomOSSettings(Gtk.Window):
             lines.append("  not mounted")
 
         # tmpfs runtime overlay
-        rc, ov, _ = run_cmd("mount | grep overlay | head -1")
+        rc, out, _ = run_cmd(["mount"])
+        ov = ""
+        if rc == 0 and out:
+            for line in out.splitlines():
+                if "overlay" in line:
+                    ov = line
+                    break
         lines.append("")
         lines.append("Temporary runtime storage (OverlayFS upperdir):")
         if rc == 0 and ov:
@@ -203,7 +221,11 @@ class PhantomOSSettings(Gtk.Window):
             lines.append("  not active")
 
         # Memory / tmpfs usage
-        rc, mem, _ = run_cmd("df -h /run /tmp 2>/dev/null | tail -n +2")
+        rc, out, _ = run_cmd(["df", "-h", "/run", "/tmp"])
+        mem = ""
+        if rc == 0 and out:
+            lines = out.splitlines()
+            mem = "\n".join(lines[1:]) if len(lines) > 1 else ""
         lines.append("")
         lines.append("RAM-backed storage (/run, /tmp):")
         if rc == 0 and mem:
@@ -223,7 +245,7 @@ class PhantomOSSettings(Gtk.Window):
             lines.append("  Persistence is DISABLED (runtime changes lost on shutdown)")
 
         # Block devices
-        rc, blk, _ = run_cmd("lsblk -d -o NAME,SIZE,TYPE,MOUNTPOINT 2>/dev/null")
+        rc, blk, _ = run_cmd(["lsblk", "-d", "-o", "NAME,SIZE,TYPE,MOUNTPOINT"])
         lines.append("")
         lines.append("Block devices:")
         if rc == 0 and blk:
@@ -238,7 +260,7 @@ class PhantomOSSettings(Gtk.Window):
     def _refresh_network(self):
         lines = []
 
-        rc, nm, _ = run_cmd("nmcli -t -f NAME,STATE,DEVICE connection show --active 2>/dev/null")
+        rc, nm, _ = run_cmd(["nmcli", "-t", "-f", "NAME,STATE,DEVICE", "connection", "show", "--active"])
         lines.append("Active connections:")
         if rc == 0 and nm:
             for line in nm.splitlines():
@@ -246,7 +268,7 @@ class PhantomOSSettings(Gtk.Window):
         else:
             lines.append("  none")
 
-        rc, dev, _ = run_cmd("nmcli -t -f DEVICE,TYPE,STATE device status 2>/dev/null")
+        rc, dev, _ = run_cmd(["nmcli", "-t", "-f", "DEVICE,TYPE,STATE", "device", "status"])
         lines.append("")
         lines.append("Network devices:")
         if rc == 0 and dev:
@@ -255,7 +277,7 @@ class PhantomOSSettings(Gtk.Window):
         else:
             lines.append("  (unavailable)")
 
-        rc, ip, _ = run_cmd("ip -brief addr show 2>/dev/null")
+        rc, ip, _ = run_cmd(["ip", "-brief", "addr", "show"])
         lines.append("")
         lines.append("Interface addresses:")
         if rc == 0 and ip:
@@ -264,7 +286,14 @@ class PhantomOSSettings(Gtk.Window):
         else:
             lines.append("  (unavailable)")
 
-        rc, dns, _ = run_cmd("cat /etc/resolv.conf 2>/dev/null | grep nameserver")
+        dns = ""
+        try:
+            with open("/etc/resolv.conf", "r") as f:
+                for line in f:
+                    if "nameserver" in line:
+                        dns += line
+        except OSError:
+            pass
         lines.append("")
         lines.append("DNS:")
         if rc == 0 and dns:
@@ -280,7 +309,7 @@ class PhantomOSSettings(Gtk.Window):
         lines = []
 
         # Encryption status
-        rc, luks, _ = run_cmd("cryptsetup status phantomos-persistence 2>/dev/null")
+        rc, luks, _ = run_cmd(["cryptsetup", "status", "phantomos-persistence"])
         lines.append("Encrypted persistence (LUKS2/dm-crypt):")
         if rc == 0 and luks:
             lines.append("  active: " + luks.splitlines()[0])
@@ -288,24 +317,33 @@ class PhantomOSSettings(Gtk.Window):
             lines.append("  not active (no encrypted persistence device)")
 
         # Firewall (nftables/iptables)
-        rc, fw, _ = run_cmd("nft list ruleset 2>/dev/null | head -5")
+        rc, fw, _ = run_cmd(["nft", "list", "ruleset"])
         lines.append("")
         lines.append("Firewall (nftables):")
         if rc == 0 and fw:
-            lines.append("  rules configured")
+            fw_lines = fw.splitlines()[:5]
+            if fw_lines:
+                lines.append("  rules configured")
+            else:
+                lines.append("  no nftables rules configured")
         else:
-            rc2, fw2, _ = run_cmd("iptables -L 2>/dev/null | head -5")
+            rc2, fw2, _ = run_cmd(["iptables", "-L"])
             if rc2 == 0 and fw2:
-                lines.append("  iptables rules configured")
+                fw2_lines = fw2.splitlines()[:5]
+                if fw2_lines:
+                    lines.append("  iptables rules configured")
+                else:
+                    lines.append("  no iptables rules configured")
             else:
                 lines.append("  no firewall rules configured")
 
         # Active services
-        rc, svc, _ = run_cmd("systemctl list-units --type=service --state=running --no-pager --no-legend 2>/dev/null | head -15")
+        rc, svc, _ = run_cmd(["systemctl", "list-units", "--type=service", "--state=running", "--no-pager", "--no-legend"])
         lines.append("")
         lines.append("Active services:")
         if rc == 0 and svc:
-            for line in svc.splitlines():
+            svc_lines = svc.splitlines()[:15]
+            for line in svc_lines:
                 lines.append("  " + line)
         else:
             lines.append("  (unavailable)")

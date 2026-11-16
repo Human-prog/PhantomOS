@@ -43,24 +43,26 @@ def is_persistence_active():
     cmdline = read_file("/proc/cmdline")
     if "persistent" in cmdline.split():
         return True
-    # Also check if overlay upperdir is on a block device (not tmpfs)
-    rc, out, _ = run_cmd("mount | grep ' / ' | head -1")
+    # Also check if overlay upperdir is on a block device (not tmpfs/overlay-ram)
+    rc, out, _ = run_cmd(["mount"])
     if rc == 0 and out:
-        # If root is on /dev/mapper or a block device that's not tmpfs/overlay-ram
-        if "tmpfs" not in out and "overlay" in out:
-            return True
+        for line in out.splitlines():
+            if " on / " in line:
+                if "tmpfs" not in line and "overlay" in line:
+                    return True
     return False
 
 
 def get_boot_device():
     """Identify the boot device from /proc/cmdline or mount."""
     # Try to find the boot medium from live-boot
-    rc, out, _ = run_cmd("mount | grep ' /run/live/medium ' | head -1")
+    rc, out, _ = run_cmd(["mount"])
     if rc == 0 and out:
-        # /dev/sdb1 on /run/live/medium type vfat ...
-        parts = out.split()
-        if len(parts) >= 1:
-            dev = parts[0]
+        for line in out.splitlines():
+            if " /run/live/medium " in line:
+                parts = line.split()
+                if len(parts) >= 1:
+                    dev = parts[0]
             # Strip partition number to get the device
             # /dev/sdb1 -> /dev/sdb, /dev/nvme0n1p1 -> /dev/nvme0n1
             import re
@@ -75,8 +77,11 @@ def get_boot_device():
 
 def get_luks_partitions():
     """List LUKS partitions on available block devices."""
-    rc, out, _ = run_cmd("cryptsetup isLuks /dev/sda 2>/dev/null; echo '---'; lsblk -d -o NAME,SIZE,TYPE 2>/dev/null")
-    return rc, out
+def get_luks_partitions():
+    """List LUKS partitions on available block devices."""
+    rc1, out1, _ = run_cmd(["cryptsetup", "isLuks", "/dev/sda"])
+    rc2, out2, _ = run_cmd(["lsblk", "-d", "-o", "NAME,SIZE,TYPE"])
+    return rc1, out1 + "\n---\n" + out2
 
 
 def check_persistence_partition():
@@ -86,7 +91,7 @@ def check_persistence_partition():
         return None, None
 
     # Look for partitions on the boot device
-    rc, out, _ = run_cmd(f"lsblk -o NAME,FSTYPE,LABEL,SIZE -p {boot_dev} 2>/dev/null")
+    rc, out, _ = run_cmd(["lsblk", "-o", "NAME,FSTYPE,LABEL,SIZE", "-p", boot_dev])
     if rc != 0:
         return boot_dev, ""
 
@@ -311,10 +316,6 @@ class PersistenceSetupDialog(Gtk.Dialog):
         self.home_cb.set_active(True)
         box.pack_start(self.home_cb, False, False, 0)
 
-        self.etc_cb = Gtk.CheckButton(label="/etc (system settings)")
-        self.etc_cb.set_active(False)
-        box.pack_start(self.etc_cb, False, False, 0)
-
         self.var_cb = Gtk.CheckButton(label="/var/lib/phantomos (PhantomOS data)")
         self.var_cb.set_active(False)
         box.pack_start(self.var_cb, False, False, 0)
@@ -343,8 +344,6 @@ class PersistenceSetupDialog(Gtk.Dialog):
         persist_dirs = []
         if self.home_cb.get_active():
             persist_dirs.append("/home")
-        if self.etc_cb.get_active():
-            persist_dirs.append("/etc")
         if self.var_cb.get_active():
             persist_dirs.append("/var/lib/phantomos")
 
@@ -376,6 +375,9 @@ class PersistenceSetupDialog(Gtk.Dialog):
 
         # Execute persistence creation
         self._create_persistence(device, pass1, persist_dirs)
+        # H5: Clear passphrase from GUI entry widgets after use
+        self.pass_entry.set_text("")
+        self.pass_confirm.set_text("")
 
     def _show_error(self, message):
         dlg = Gtk.MessageDialog(
@@ -386,40 +388,47 @@ class PersistenceSetupDialog(Gtk.Dialog):
         dlg.destroy()
 
     def _create_persistence(self, device, passphrase, dirs):
-        # This performs the actual persistence setup.
-        # Each step requires explicit user confirmation (already given above).
-        # We use cryptsetup (LUKS2) for encryption.
+        # Execute persistence creation via the CLI setup script.
+        # The script performs the actual partitioning, LUKS2 formatting,
+        # ext4 creation, persistence.conf writing, and GRUB entry.
+        # --yes skips re-confirmation (user already confirmed in this dialog).
+        dirs_arg = ",".join(dirs)
+        setup_script = "/usr/bin/phantomos-persistence-setup"
 
-        # Find an unused partition on the device or create one.
-        # For Phase 3, we guide the user through manual steps via a terminal,
-        # since automatic partitioning is a destructive operation.
-        # We provide the exact commands the user needs to run.
+        import shutil
+        if shutil.which("phantomos-persistence-setup") or os.path.exists(setup_script):
+            try:
+                cmd = [
+                    setup_script,
+                    "--device", device,
+                    "--passphrase", passphrase,
+                    "--dirs", dirs_arg,
+                    "--yes",
+                ]
+                subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+                info = Gtk.MessageDialog(
+                    parent=self, flags=0,
+                    message_type=Gtk.MessageType.INFO,
+                    buttons=Gtk.ButtonsType.OK,
+                    text="Persistence setup started",
+                )
+                info.format_secondary_text(
+                    "Encrypted persistence creation is running.\n"
+                    "This may take a moment. Check the terminal for progress.\n\n"
+                    "After setup completes, reboot and select the persistence "
+                    "entry from the GRUB menu."
+                )
+                info.run()
+                info.destroy()
+                return
+            except Exception as e:
+                self._show_error(f"Failed to start persistence setup: {e}")
 
-        terminal_cmd = (
-            f"xterm -e 'bash -c \"echo \"PhantomOS Persistence Setup\"; "
-            f"echo \"=============================\"; "
-            f"echo \"Boot device: {device}\"; "
-            f"echo \"Directories to persist: {', '.join(dirs)}\"; "
-            f"echo \"\"; "
-            f"echo \"Manual steps required:\"; "
-            f"echo \"1. Create a partition on {device} for persistence\"; "
-            f"echo \"   sudo fdisk {device}\"; "
-            f"echo \"2. Format as LUKS2:\"; "
-            f"echo \"   sudo cryptsetup luksFormat --type luks2 <partition>\"; "
-            f"echo \"3. Open the LUKS device:\"; "
-            f"echo \"   sudo cryptsetup open <partition> phantomos-persistence\"; "
-            f"echo \"4. Create filesystem:\"; "
-            f"echo \"   sudo mkfs.ext4 /dev/mapper/phantomos-persistence\"; "
-            f"echo \"5. Mount and create persistence.conf:\"; "
-            f"echo \"   sudo mount /dev/mapper/phantomos-persistence /mnt\"; "
-            f"echo \"   echo \\\"{chr(10).join(dirs)}\\\" | sudo tee /mnt/persistence.conf\"; "
-            f"echo \"6. Add 'persistent' to GRUB boot parameters\"; "
-            f"echo \"7. Reboot and enter passphrase\"; "
-            f"echo \"\"; "
-            f"echo \"Press Enter to open a terminal...\"'; read'\""
+        # Fallback: show generic error if the setup script is unavailable.
+        self._show_error(
+            "Persistence setup script not found.\n\n"
+            "Install phantomos-persistence-setup and retry."
         )
-
-        subprocess.Popen(shlex.split(terminal_cmd))
 
         info = Gtk.MessageDialog(
             parent=self, flags=0, message_type=Gtk.MessageType.INFO,

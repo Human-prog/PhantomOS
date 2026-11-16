@@ -1,0 +1,16 @@
+# PhantomOS PAM configuration - Account lockout after failed attempts
+# Common authentication settings for all services
+
+auth    required    pam_unix.so     try_first_pass nullok
+auth    required    pam_faillock.so preauth silent audit deny=3 unlock_time=900
+auth    [default=die] pam_faillock.so authfail audit deny=3 unlock_time=900
+auth    sufficient  pam_faillock.so authsucc audit deny=3 unlock_time=900
+auth    required    pam_unix.so     use_first_pass
+
+account required    pam_unix.so
+account required    pam_faillock.so
+
+password required   pam_unix.so     sha512 shadow nullok try_first_pass use_authtok
+
+session required    pam_limits.so
+session required    pam_unix.so

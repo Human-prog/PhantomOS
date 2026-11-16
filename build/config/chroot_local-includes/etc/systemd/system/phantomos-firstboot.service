@@ -7,7 +7,7 @@ ConditionPathExists=!/var/lib/phantomos/firstboot-complete
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/usr/bin/phantomos-firstboot-password
+ExecStart=/usr/bin/phantomos-firstboot-installer
 StandardInput=tty-force
 StandardOutput=journal
 StandardError=journal

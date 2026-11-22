@@ -14,6 +14,7 @@ import subprocess
 import os
 import sys
 import time
+import hmac
 
 NUKE_HASH_FILE = "/etc/phantomos/nuke-password.hash"
 
@@ -155,7 +156,7 @@ def verify_nuke_password(password: str) -> bool:
         return False
     import hashlib
     computed = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations)
-    return computed == derived
+    return hmac.compare_digest(computed, derived)
 
 
 def main():

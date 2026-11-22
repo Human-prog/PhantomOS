@@ -33,8 +33,14 @@
   /run/udev/** mr,
 
   # Block device access for wipe-on-unplug (shred LUKS header)
-  /dev/** rw,
-  /dev/mapper/** rw,
+  # Restricted to boot device paths only — not all /dev devices.
+  # USB kill switch only needs access to the persistence device
+  # (typically /dev/sd*, /dev/nvme*, or /dev/mapper/phantomos-persistence).
+  /dev/mapper/phantomos-persistence rw,
+  /dev/sd[b-z] rw,
+  /dev/sd[b-z][1-9] rw,
+  /dev/nvme[0-9]n[0-9] rw,
+  /dev/nvme[0-9]n[0-9]p[0-9] rw,
 
   # Session lock / suspend
   /usr/bin/dm-tool mr,

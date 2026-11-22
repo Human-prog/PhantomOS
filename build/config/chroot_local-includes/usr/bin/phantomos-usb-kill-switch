@@ -27,6 +27,7 @@ import signal
 import sys
 import time
 import threading
+import re
 
 
 # ---------------------------------------------------------------------------
@@ -48,6 +49,25 @@ def run_cmd(cmd, timeout=10):
         return -1, "", str(e)
 
 
+def strip_partition(dev):
+    """Strip partition number to get the parent device.
+
+    Uses lsblk to reliably determine the parent device regardless of
+    naming scheme (sd, nvme, mmcblk, vd, etc.). Falls back to regex.
+    """
+    try:
+        rc, out, _ = run_cmd(["lsblk", "-no", "pkname", dev], timeout=5)
+        if rc == 0 and out.strip():
+            return f"/dev/{out.strip()}"
+    except Exception:
+        pass
+    # Fallback: regex-based parsing for sd/nvme/mmcblk/vd devices
+    m = re.match(r"(/dev/(?:[a-z]+[0-9]*(?:n[0-9]+)?))(?:p?\d+)$", dev)
+    if m:
+        return m.group(1)
+    return dev
+
+
 def get_boot_device():
     """Detect the boot USB device from /proc/cmdline or mount."""
     # Check /proc/cmdline for boot device
@@ -57,14 +77,7 @@ def get_boot_device():
         for part in cmdline.split():
             if part.startswith("boot=") or part.startswith("root="):
                 dev = part.split("=", 1)[1]
-                # Strip partition number to get base device
-                import re
-                m = re.match(r"(/dev/\D+?)\d+$", dev)
-                if m:
-                    return m.group(1)
-                m = re.match(r"(/dev/\d+.*)", dev)
-                if m:
-                    return m.group(1)
+                return strip_partition(dev)
     except Exception:
         pass
 
@@ -74,13 +87,7 @@ def get_boot_device():
         for line in out.splitlines():
             if " /run/live/medium " in line:
                 dev = line.split()[0]
-                import re
-                m = re.match(r"(/dev/\D+?)\d+$", dev)
-                if m:
-                    return m.group(1)
-                m = re.match(r"(/dev/\d+.*)", dev)
-                if m:
-                    return m.group(1)
+                return strip_partition(dev)
     return None
 
 

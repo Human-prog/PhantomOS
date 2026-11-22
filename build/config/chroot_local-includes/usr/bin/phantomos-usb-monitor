@@ -73,12 +73,19 @@ def identify_boot_device():
 
 
 def strip_partition(dev):
-    """Strip partition number to get the parent device."""
-    # /dev/sdb1 -> /dev/sdb, /dev/nvme0n1p1 -> /dev/nvme0n1
-    m = re.match(r"(/dev/\D+?)\d+$", dev)
-    if m:
-        return m.group(1)
-    m = re.match(r"(/dev/\d+.*)", dev)
+    """Strip partition number to get the parent device.
+
+    Uses lsblk to reliably determine the parent device regardless of
+    naming scheme (sd, nvme, mmcblk, vd, etc.). Falls back to regex.
+    """
+    try:
+        rc, out, _ = run_cmd(["lsblk", "-no", "pkname", dev], timeout=5)
+        if rc == 0 and out.strip():
+            return f"/dev/{out.strip()}"
+    except Exception:
+        pass
+    # Fallback: regex-based parsing for sd/nvme/mmcblk/vd devices
+    m = re.match(r"(/dev/(?:[a-z]+[0-9]*(?:n[0-9]+)?))(?:p?\d+)$", dev)
     if m:
         return m.group(1)
     return dev

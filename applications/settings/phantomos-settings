@@ -392,7 +392,31 @@ class PhantomOSSettings(Gtk.Window):
         wipe_box.pack_start(wipe_btn, False, False, 0)
         box.pack_start(wipe_box, False, False, 0)
 
+        # Custom integrity panel (dual: custom cipher hash + SHA-256)
+        integ_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        integ_header = Gtk.Label()
+        integ_header.set_markup("<span color='#00ff00'><b>[#] CUSTOM INTEGRITY</b></span>")
+        integ_header.set_xalign(0)
+        integ_box.pack_start(integ_header, False, False, 0)
+
+        self.integ_status = Gtk.Label()
+        self.integ_status.set_xalign(0)
+        self.integ_status.get_style_context().add_class("value-mono")
+        integ_box.pack_start(self.integ_status, False, False, 0)
+
+        self.integ_last = Gtk.Label()
+        self.integ_last.set_markup("<span color='#555555'><i>Not yet checked</i></span>")
+        self.integ_last.set_xalign(0)
+        integ_box.pack_start(self.integ_last, False, False, 0)
+
+        integ_btns = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.btn_integ_refresh = term_button("REFRESH", self._on_integrity_recheck)
+        integ_btns.pack_start(self.btn_integ_refresh, False, False, 0)
+        integ_box.pack_start(integ_btns, False, False, 0)
+        box.pack_start(integ_box, False, False, 0)
+
         self._refresh_security_controls()
+        self._refresh_custom_integrity()
         return section_frame("SECURITY CONTROLS", box)
 
     def _power_page(self):
@@ -414,7 +438,79 @@ class PhantomOSSettings(Gtk.Window):
         self._refresh_network()
         self._refresh_wifi()
         self._refresh_security_controls()
+        self._refresh_custom_integrity()
         return True
+
+    def _refresh_custom_integrity(self):
+        rc, out, err = run_cmd("phantomos-custom-hash-check 2>/dev/null")
+
+        total = None
+        passed = None
+        failed_custom = 0
+        failed_sha256 = 0
+        missing = 0
+        all_passed = False
+        no_manifest = False
+        for line in out.splitlines():
+            if line.startswith("Total files checked:"):
+                total = int(line.split(":", 1)[1].strip())
+            elif line.startswith("Passed both hashes:"):
+                passed = int(line.split(":", 1)[1].strip())
+            elif line.startswith("Failed custom hash:"):
+                failed_custom = int(line.split(":", 1)[1].strip())
+            elif line.startswith("Failed SHA-256 hash:"):
+                failed_sha256 = int(line.split(":", 1)[1].strip())
+            elif line.startswith("Missing files:"):
+                missing = int(line.split(":", 1)[1].strip())
+            elif "All dual integrity checks passed" in line:
+                all_passed = True
+            elif "No custom integrity manifest found" in line:
+                no_manifest = True
+                all_passed = True
+            elif "No files in manifest" in line:
+                all_passed = True
+
+        if rc != 0 and total is None and passed is None:
+            # Command exited non-zero without printing stats (e.g. manifest read error)
+            self.integ_status.set_markup(
+                "<span color='#ff0040'>[ FAIL ]</span>  integrity check failed"
+            )
+            self.integ_last.set_text("Exit code: {}".format(rc))
+            return
+
+        if no_manifest:
+            self.integ_status.set_markup(
+                "<span color='#ffff00'>[ NONE ]</span>  no manifest configured"
+            )
+            self.integ_last.set_text("Run phantomos-custom-hash-check to generate")
+        elif total == 0:
+            self.integ_status.set_markup(
+                "<span color='#ffff00'>[ NONE ]</span>  no files in manifest"
+            )
+            self.integ_last.set_text("Nothing to verify")
+        elif all_passed:
+            self.integ_status.set_markup(
+                "<span color='#00ff00'>[ PASS ]</span>  {} of {} files verified".format(
+                    passed or 0, total or 0
+                )
+            )
+            self.integ_last.set_text("Custom cipher hash + SHA-256 both match")
+        else:
+            self.integ_status.set_markup(
+                "<span color='#ff0040'>[ FAIL ]</span>  "
+                "custom={} sha256={} missing={}".format(
+                    failed_custom, failed_sha256, missing
+                )
+            )
+            self.integ_last.set_text("Mismatch detected — do not trust boot env")
+
+    def _on_integrity_recheck(self, button):
+        self.btn_integ_refresh.set_sensitive(False)
+        self.integ_status.set_markup("<span color='#00ffff'>[ CHECKING… ]</span>")
+        self.integ_last.set_text("Re-running dual integrity check…")
+        self._refresh_custom_integrity()
+        GLib.timeout_add_seconds(1, lambda: self.btn_integ_refresh.set_sensitive(True))
+        return False
 
     def _refresh_storage(self):
         lines = []

@@ -1,0 +1,21 @@
+#!/bin/sh
+# PhantomOS chroot hook — OSINT tools installer (Phase 8).
+#
+# Installs the phantomos-osint-install script into the live system so
+# users can download OSINT tools not available in Debian repos
+# (Maltego CE, Burp Suite Community, SpiderFoot, Metasploit, WPScan,
+# Shodan, Sherlock, etc.) on first boot.
+#
+# Usage after boot:
+#   sudo phantomos-osint-install --all    # install everything
+#   sudo phantomos-osint-install --list   # list available tools
+#   sudo phantomos-osint-install <name>   # install one tool
+#
+set -e
+
+# Make the OSINT installer executable.
+if [ -f /usr/local/bin/phantomos-osint-install ]; then
+    chmod 0755 /usr/local/bin/phantomos-osint-install
+fi
+
+exit 0

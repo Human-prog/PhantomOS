@@ -196,7 +196,52 @@ sbsigntool
 openssl
 shim-signed
 
-# ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------#
+# OSINT tools (Phase 8)
+# Open-source intelligence gathering, network reconnaissance, web
+# reconnaissance, packet analysis, and password auditing. All packages are
+# from Debian bookworm main/contrib — no core infrastructure changes.
+# ---------------------------------------------------------------------------#
+nmap
+wireshark-common
+tcpdump
+hydra
+john
+hashcat
+aircrack-ng
+netcat-openbsd
+whois
+dnsutils
+masscan
+zaproxy
+sqlmap
+dirb
+gobuster
+ffuf
+amass
+theharvester
+recon-ng
+mitmproxy
+bettercap
+ettercap-text-only
+nikto
+wfuzz
+sslscan
+testssl.sh
+dnsenum
+dnsrecon
+fierce
+whatweb
+traceroute
+mtr
+macchanger
+python3-pip
+git
+# NOTE: Maltego CE, Burp Suite Community, SpiderFoot, Metasploit,
+# WPScan, Shodan, Sherlock, and other web-only tools are NOT in Debian
+# repos. The post-build OSINT installer (build/scripts/phantomos-osint-install.sh)
+# downloads them on first boot. Run: sudo phantomos-osint-install --all
+# ---------------------------------------------------------------------------#
 # Local AI component (Phase 7 — optional)
 # ollama: Local LLM backend for phantomos-ai (read-only assistance)
 # NOTE: ollama is not in Debian bookworm repos; install separately post-build.

@@ -61,10 +61,10 @@ cat > /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml <<'EOF'
     <property name="screen0" type="empty">
       <property name="monitor0" type="empty">
         <property name="workspace0" type="empty">
-          <property name="last-image" type="string" value="/usr/share/backgrounds/phantomos/phantomos-wallpaper.svg"/>
+          <property name="last-image" type="string" value="/usr/share/backgrounds/phantomos/hermes-amber-004.svg"/>
           <property name="image-style" type="int" value="5"/>
           <property name="color-style" type="int" value="0"/>
-          <property name="color1" type="string" value="#0a0a12"/>
+          <property name="color1" type="string" value="#050505"/>
         </property>
       </property>
     </property>
@@ -109,6 +109,13 @@ cat > /etc/xdg/xfce4/panel/default.xml <<'EOF'
         <value>phantomos-tor-proxy.desktop</value>
         <value>phantomos-usb-kill-switch.desktop</value>
         <value>phantomos-mac-spoof.desktop</value>
+        <value>thunderbird.desktop</value>
+        <value>signal-desktop.desktop</value>
+        <value>torbrowser.desktop</value>
+        <value>keepassxc.desktop</value>
+        <value>libreoffice-writer.desktop</value>
+        <value>atril.desktop</value>
+        <value>phantomos-journalist-guide.desktop</value>
       </property>
     </plugin>
     <plugin id="10" type="separator">

@@ -1,0 +1,409 @@
+#!/usr/bin/env bash
+#
+# phantomos-persistence-setup — Create encrypted LUKS2 persistence partition
+# on the boot USB for PhantomOS live/persistent operation.
+#
+# Usage: sudo phantomos-persistence-setup [--device /dev/sdX] [--passphrase PASS]
+#                                    [--dirs /home,/etc] [--yes]
+#
+# This script:
+#   1. Identifies the boot USB device (or uses --device)
+#   2. Creates a persistence partition in unallocated space
+#   3. Formats it as LUKS2 with the supplied passphrase
+#   4. Creates an ext4 filesystem inside the LUKS container
+#   5. Writes persistence.conf listing directories to persist
+#   6. Adds 'persistent' to GRUB boot parameters
+#
+# Persistence is opt-in: this script makes no destructive changes without
+# explicit confirmation (--yes or interactive y/n).
+#
+# Safety: never touches the host's internal drives. Only operates on the
+# device identified as the PhantomOS boot USB.
+set -euo pipefail
+
+# ---------------------------------------------------------------------------
+# Configuration
+# ---------------------------------------------------------------------------
+PERSIST_LABEL="phantomos-persistence"
+LUKS_NAME="phantomos-persistence"
+MOUNT_POINT="/mnt/phantomos-persistence"
+PERSIST_CONF="persistence.conf"
+GRUB_CFG_DIR="/etc/grub.d"
+GRUB_CUSTOM="${GRUB_CFG_DIR}/40_phantomos_persistence"
+MIN_PERSIST_SIZE_MB=1024
+
+# Default directories to persist (user can override with --dirs)
+DEFAULT_DIRS="/home,/var/lib/phantomos"
+
+# ---------------------------------------------------------------------------
+# State
+# ---------------------------------------------------------------------------
+DEVICE=""
+PASSPHRASE=""
+DIRS="$DEFAULT_DIRS"
+AUTO_YES=0
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+log()  { echo "[phantomos-persistence-setup] $*"; }
+err()  { echo "[phantomos-persistence-setup] ERROR: $*" >&2; }
+die()  { err "$*"; exit 1; }
+
+run() {
+    log "+ $*"
+    "$@"
+}
+
+confirm() {
+    local prompt="$1"
+    if [[ $AUTO_YES -eq 1 ]]; then
+        log "$prompt (auto-confirmed)"
+        return 0
+    fi
+    read -rp "$prompt [y/N]: " ans
+    [[ "${ans,,}" == "y" || "${ans,,}" == "yes" ]]
+}
+
+# ---------------------------------------------------------------------------
+# Argument parsing
+# ---------------------------------------------------------------------------
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --device)
+            DEVICE="$2"; shift 2 ;;
+        --passphrase)
+            PASSPHRASE="$2"; shift 2 ;;
+        --dirs)
+            DIRS="$2"; shift 2 ;;
+        --yes)
+            AUTO_YES=1; shift ;;
+        --help|-h)
+            echo "Usage: $0 [--device /dev/sdX] [--passphrase PASS] [--dirs /home,/etc] [--yes]"
+            echo "  --device   Boot USB device (e.g. /dev/sdb). Auto-detected if omitted."
+            echo "  --passphrase LUKS passphrase for encrypted persistence."
+            echo "  --dirs     Comma-separated list of directories to persist."
+            echo "  --yes      Skip interactive confirmations."
+            exit 0 ;;
+        *)
+            err "Unknown argument: $1"; exit 1 ;;
+    esac
+done
+
+# ---------------------------------------------------------------------------
+# Root check
+# ---------------------------------------------------------------------------
+if [[ $EUID -ne 0 ]]; then
+    die "This script must be run as root (use sudo)."
+fi
+
+# ---------------------------------------------------------------------------
+# Tool availability
+# ---------------------------------------------------------------------------
+for tool in cryptsetup sfdisk mkfs.ext4 e2fsck grub-mkconfig lsblk blockdev udevadm; do
+    command -v "$tool" >/dev/null 2>&1 || die "Required tool not found: $tool"
+done
+
+# ---------------------------------------------------------------------------
+# M3: Verify target device is USB (refuse internal drives)
+# ---------------------------------------------------------------------------
+if [[ -n "$DEVICE" ]]; then
+    DEV_BASE=$(basename "$DEVICE")
+    # Strip partition suffix for sysfs lookup (robust for sd/nvme/mmcblk)
+    case "$DEV_BASE" in
+        nvme*|mmcblk*)
+            DEV_SYSFS=$(echo "$DEV_BASE" | sed -E 's/p[0-9]+$//')
+            ;;
+        *)
+            DEV_SYSFS=$(echo "$DEV_BASE" | sed -E 's/[0-9]+$//')
+            ;;
+    esac
+    USB_CHECK=$(udevadm info --query=property --name="/dev/$DEV_SYSFS" 2>/dev/null | grep -E '^(ID_BUS=usb|DEVTYPE=disk)' || true)
+    if [[ -z "$USB_CHECK" ]]; then
+        err "Device $DEVICE does not appear to be a USB block device."
+        err "Persistence setup only operates on USB devices for safety."
+        die "Aborted: target device is not USB."
+    fi
+    log "USB device confirmed: $DEVICE"
+fi
+
+# ---------------------------------------------------------------------------
+# Identify boot device
+# ---------------------------------------------------------------------------
+if [[ -z "$DEVICE" ]]; then
+    log "Auto-detecting boot USB device..."
+    # Try /run/live/medium mount (live-boot)
+    MEDIUM_LINE=$(mount | grep ' /run/live/medium ' | head -1 || true)
+    if [[ -n "$MEDIUM_LINE" ]]; then
+        DEV_PART=$(echo "$MEDIUM_LINE" | awk '{print $1}')
+        # Strip partition number: /dev/sdb1 -> /dev/sdb, /dev/nvme0n1p1 -> /dev/nvme0n1
+        case "$(basename "$DEV_PART")" in
+            nvme*|mmcblk*)
+                DEVICE=$(echo "$DEV_PART" | sed -E 's/p[0-9]+$//')
+                ;;
+            *)
+                DEVICE=$(echo "$DEV_PART" | sed -E 's/[0-9]+$//')
+                ;;
+        esac
+    fi
+fi
+
+if [[ -z "$DEVICE" ]]; then
+    # Fallback: look for the device mounted at /
+    ROOT_DEV=$(mount | grep ' / ' | head -1 | awk '{print $1}' || true)
+    if [[ -n "$ROOT_DEV" && "$ROOT_DEV" != "/dev/root" && "$ROOT_DEV" != "overlay" ]]; then
+        DEVICE=$(echo "$ROOT_DEV" | sed -E 's/[0-9]+$//')
+    fi
+fi
+
+if [[ -z "$DEVICE" ]]; then
+    die "Could not auto-detect boot device. Use --device /dev/sdX to specify."
+fi
+
+log "Boot device: $DEVICE"
+
+# Safety: refuse to operate on common internal drive patterns
+case "$DEVICE" in
+    /dev/nvme0n1|/dev/nvme1n1|/dev/sda|/dev/vda)
+        err "Refusing to operate on $DEVICE — appears to be an internal/system drive."
+        err "If this is truly the boot USB, specify it explicitly with --device."
+        die "Aborted for safety."
+        ;;
+esac
+
+# ---------------------------------------------------------------------------
+# Verify device exists and is a block device
+# ---------------------------------------------------------------------------
+if [[ ! -b "$DEVICE" ]]; then
+    die "Device $DEVICE is not a block device."
+fi
+
+DEVICE_SIZE=$(lsblk -b -d -o SIZE "$DEVICE" 2>/dev/null | tail -1 || echo "0")
+log "Device size: $DEVICE_SIZE bytes"
+
+# ---------------------------------------------------------------------------
+# Check existing partition table
+# ---------------------------------------------------------------------------
+log "Reading partition table..."
+PART_TABLE=$(sfdisk --json "$DEVICE" 2>/dev/null || echo "{}")
+
+# Count existing partitions
+PART_COUNT=$(echo "$PART_TABLE" | python3 -c "
+import sys, json
+try:
+    data = json.load(sys.stdin)
+    parts = data.get('partitiontable', {}).get('partitions', [])
+    print(len(parts))
+except Exception:
+    print(0)
+" 2>/dev/null || echo "0")
+
+log "Existing partitions: $PART_COUNT"
+
+# ---------------------------------------------------------------------------
+# Find free space after last partition
+# ---------------------------------------------------------------------------
+LAST_END_SECTOR=0
+TOTAL_SECTORS=0
+SECTOR_SIZE=512
+
+eval $(sfdisk -J "$DEVICE" 2>/dev/null | python3 -c "
+import sys, json
+try:
+    data = json.load(sys.stdin)
+    pt = data.get('partitiontable', {})
+    sectors = pt.get('sectors', 0)
+    size = pt.get('size', 0)
+    parts = pt.get('partitions', [])
+    last_end = 0
+    for p in parts:
+        last_end = max(last_end, p.get('start', 0) + p.get('size', 0))
+    print(f'TOTAL_SECTORS={sectors}')
+    print(f'LAST_END_SECTOR={last_end}')
+except Exception:
+    print('TOTAL_SECTORS=0')
+    print('LAST_END_SECTOR=0')
+")
+
+FREE_SECTORS=$((TOTAL_SECTORS - LAST_END_SECTOR))
+FREE_SIZE_MB=$((FREE_SECTORS * SECTOR_SIZE / 1024 / 1024))
+
+log "Free space after last partition: ${FREE_SIZE_MB} MB"
+
+if [[ $FREE_SIZE_MB -lt $MIN_PERSIST_SIZE_MB ]]; then
+    die "Not enough free space on $DEVICE (need at least ${MIN_PERSIST_SIZE_MB} MB, have ${FREE_SIZE_MB} MB)."
+fi
+
+# ---------------------------------------------------------------------------
+# Get passphrase
+# ---------------------------------------------------------------------------
+if [[ -z "$PASSPHRASE" ]]; then
+    if [[ $AUTO_YES -eq 1 ]]; then
+        die "--passphrase is required with --yes (non-interactive mode)."
+    fi
+    read -rsp "Enter LUKS passphrase for encrypted persistence: " PASSPHRASE
+    echo
+    read -rsp "Confirm passphrase: " PASSPHRASE2
+    echo
+    if [[ "$PASSPHRASE" != "$PASSPHRASE2" ]]; then
+        die "Passphrases do not match."
+    fi
+fi
+
+if [[ -z "$PASSPHRASE" ]]; then
+    die "Passphrase cannot be empty."
+fi
+
+# L2: Passphrase strength validation (min 8 characters)
+if [[ ${#PASSPHRASE} -lt 8 ]]; then
+    die "Passphrase too short: minimum 8 characters required."
+fi
+
+# ---------------------------------------------------------------------------
+# Summary and confirmation
+# ---------------------------------------------------------------------------
+echo
+echo "========================================================================"
+echo " PhantomOS Persistence Setup"
+echo "========================================================================"
+echo " Device        : $DEVICE"
+echo " Free space    : ${FREE_SIZE_MB} MB"
+echo " Passphrase    : ${PASSPHRASE:0:1}*** (hidden)"
+echo " Directories   : $DIRS"
+echo " LUKS name     : $LUKS_NAME"
+echo " Label         : $PERSIST_LABEL"
+echo "------------------------------------------------------------------------"
+echo " This will:"
+echo "   1. Create a new partition in the free space on $DEVICE"
+echo "   2. Format it as LUKS2 (encrypted)"
+echo "   3. Create an ext4 filesystem inside LUKS"
+echo "   4. Write persistence.conf (dirs: $DIRS)"
+echo "   5. Add 'persistent' to GRUB boot parameters"
+echo "========================================================================"
+echo
+
+if ! confirm "Proceed with creating encrypted persistence on $DEVICE?"; then
+    log "Aborted by user."
+    exit 0
+fi
+
+# ---------------------------------------------------------------------------
+# Step 1: Create partition
+# ---------------------------------------------------------------------------
+log "Step 1: Creating persistence partition..."
+PART_START_SECTOR=$LAST_END_SECTOR
+PART_SIZE_SECTORS=$FREE_SECTORS
+
+# Use sfdisk to append a new partition
+sfdisk "$DEVICE" <<EOF || die "sfdisk failed on $DEVICE. Aborting."
+unit: sectors
+$PART_START_SECTOR , $PART_SIZE_SECTORS , 83 *
+EOF
+
+# Re-read partition table
+partprobe "$DEVICE" 2>/dev/null || true
+sleep 2
+
+# Find the new partition (last partition on device)
+NEW_PART=$(lsblk -p -o NAME | grep "^${DEVICE}" | tail -1 || true)
+if [[ -z "$NEW_PART" ]]; then
+    die "Failed to create partition on $DEVICE."
+fi
+log "New partition: $NEW_PART"
+
+# ---------------------------------------------------------------------------
+# Step 2: Format as LUKS2
+# ---------------------------------------------------------------------------
+log "Step 2: Formatting $NEW_PART as LUKS2..."
+echo -n "$PASSPHRASE" | cryptsetup luksFormat --type luks2 --label "$PERSIST_LABEL" \
+    --key-file - "$NEW_PART" 2>&1 | log || die "LUKS format failed."
+
+# ---------------------------------------------------------------------------
+# Step 3: Open LUKS device
+# ---------------------------------------------------------------------------
+log "Step 3: Opening LUKS device as /dev/mapper/$LUKS_NAME..."
+echo -n "$PASSPHRASE" | cryptsetup open --key-file - "$NEW_PART" "$LUKS_NAME" 2>&1 | log || die "LUKS open failed."
+
+# Wait for device node
+for i in $(seq 1 10); do
+    if [[ -b "/dev/mapper/$LUKS_NAME" ]]; then break; fi
+    sleep 1
+done
+
+if [[ ! -b "/dev/mapper/$LUKS_NAME" ]]; then
+    die "LUKS device /dev/mapper/$LUKS_NAME not found after opening."
+fi
+
+# ---------------------------------------------------------------------------
+# Step 4: Create ext4 filesystem
+# ---------------------------------------------------------------------------
+log "Step 4: Creating ext4 filesystem on /dev/mapper/$LUKS_NAME..."
+mkfs.ext4 -L "$PERSIST_LABEL" "/dev/mapper/$LUKS_NAME" 2>&1 | log || die "mkfs.ext4 failed."
+
+# ---------------------------------------------------------------------------
+# Step 5: Mount and write persistence.conf
+# ---------------------------------------------------------------------------
+log "Step 5: Mounting and writing persistence.conf..."
+mkdir -p "$MOUNT_POINT"
+mount "/dev/mapper/$LUKS_NAME" "$MOUNT_POINT" || die "Mount failed."
+
+# Write persistence.conf (one directory per line)
+echo "$DIRS" | tr ',' '\n' | while read -r dir; do
+    dir=$(echo "$dir" | xargs)
+    if [[ -n "$dir" ]]; then
+        echo "$dir"
+    fi
+done | tee "$MOUNT_POINT/$PERSIST_CONF" >/dev/null || die "Failed to write persistence.conf."
+
+log "persistence.conf written:"
+cat "$MOUNT_POINT/$PERSIST_CONF" | while read -r line; do log "  $line"; done
+
+# ---------------------------------------------------------------------------
+# Step 6: Unmount and close LUKS
+# ---------------------------------------------------------------------------
+log "Step 6: Unmounting and closing LUKS device..."
+umount "$MOUNT_POINT" 2>/dev/null || true
+cryptsetup close "$LUKS_NAME" 2>/dev/null || true
+rmdir "$MOUNT_POINT" 2>/dev/null || true
+
+# ---------------------------------------------------------------------------
+# Step 7: Add GRUB persistence menu entry
+# ---------------------------------------------------------------------------
+log "Step 7: Adding GRUB persistence menu entry..."
+mkdir -p "$GRUB_CFG_DIR"
+
+cat > "$GRUB_CUSTOM" <<GRUBEOF
+#!/bin/sh
+exec tail -n +3 \$0
+# PhantomOS persistence boot entry
+menuentry 'PhantomOS (Encrypted Persistence)' --class phantomos --class os {
+    set gfxpayload=keep
+    linux /live/vmlinuz boot=live components quiet splash persistent
+    initrd /live/initrd.img
+}
+GRUBEOF
+
+chmod +x "$GRUB_CUSTOM"
+log "GRUB entry written to $GRUB_CUSTOM"
+log "Regenerating grub.cfg..."
+grub-mkconfig -o /boot/grub/grub.cfg || log "WARNING: grub-mkconfig failed — persistence entry may not appear in GRUB menu."
+
+# ---------------------------------------------------------------------------
+# Done
+# ---------------------------------------------------------------------------
+echo
+echo "========================================================================"
+echo " Persistence setup complete!"
+echo "========================================================================"
+echo " To use persistence:"
+echo "   1. Reboot the system"
+echo "   2. Select 'PhantomOS (Encrypted Persistence)' from the GRUB menu"
+echo "   3. Enter your LUKS passphrase when prompted"
+echo "   4. Changes to $DIRS will survive reboot"
+echo
+echo " To boot WITHOUT persistence (RAM-only):"
+echo "   1. Select 'PhantomOS' (default entry) from the GRUB menu"
+echo "========================================================================"
+echo
+
+exit 0

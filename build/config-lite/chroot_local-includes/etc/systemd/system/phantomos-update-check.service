@@ -1,0 +1,15 @@
+[Unit]
+Description=PhantomOS Push Update Check
+After=network.target phantomos-tor.service
+Wants=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/phantomos-update-check --apply
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/phantomos/updates
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

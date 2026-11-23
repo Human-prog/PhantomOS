@@ -1,0 +1,16 @@
+[Unit]
+Description=PhantomOS Kernel Parameter Hardening
+DefaultDependencies=no
+Before=network-pre.target
+Before=network.target
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/phantomos-sysctl-harden apply
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=network-pre.target

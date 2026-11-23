@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=PhantomOS Storage Monitor
+Comment=Monitor disk usage, block devices, and filesystems
+Exec=phantomos-storage-monitor
+Icon=gnome-dev-harddisk
+Terminal=false
+Type=Application
+Categories=System;Monitor;Storage;
+Keywords=phantomos;storage;disk;filesystem;block-device;

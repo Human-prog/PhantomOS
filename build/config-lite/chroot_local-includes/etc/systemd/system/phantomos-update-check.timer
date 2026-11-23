@@ -1,0 +1,10 @@
+[Unit]
+Description=Run PhantomOS push update check every 6 hours
+
+[Timer]
+OnCalendar=*-*-* *:00/6:00
+Persistent=true
+Unit=phantomos-update-check.service
+
+[Install]
+WantedBy=timers.target

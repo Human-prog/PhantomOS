@@ -1,0 +1,129 @@
+# PhantomOS lite live system package list
+#
+# Lite variant: minimal terminal-based system with no desktop environment.
+# Strips XFCE, GTK, lightdm, fonts, and icon themes.
+# Keeps all PhantomOS security features: persistence, nuke wipe, USB monitor,
+# firewall (nftables), MAC (apparmor), secure boot, Tor anonymity.
+#
+# Packages are grouped by function; each group is documented.
+
+# ---------------------------------------------------------------------------
+# Live-boot framework: finds the SquashFS, stacks the overlay, switches root.
+# Required for all phases.
+# ---------------------------------------------------------------------------
+live-boot
+initramfs-tools
+
+# ---------------------------------------------------------------------------
+# Kernel and boot support
+# Required for all phases.
+# ---------------------------------------------------------------------------
+linux-image-amd64
+grub-efi-amd64-bin
+grub-efi-amd64
+efibootmgr
+
+# ---------------------------------------------------------------------------
+# Base userspace
+# Required for all phases.
+# ---------------------------------------------------------------------------
+bash
+bash-completion
+dash
+sudo
+vim
+less
+procps
+iproute2
+kbd
+console-setup
+e2fsprogs
+ca-certificates
+debian-archive-keyring
+
+# ---------------------------------------------------------------------------
+# System utilities
+# Required for all phases.
+# ---------------------------------------------------------------------------
+systemd
+systemd-sysv
+dbus
+util-linux
+lsb-release
+file
+gzip
+tar
+wget
+curl
+network-manager
+
+# ---------------------------------------------------------------------------
+# Shell / terminal (lite: xterm only, no graphical terminal)
+# ---------------------------------------------------------------------------
+xterm
+
+# ---------------------------------------------------------------------------
+# PhantomOS-specific applications (Python-based, no GTK dependencies)
+# ---------------------------------------------------------------------------
+python3
+
+# ---------------------------------------------------------------------------
+# Persistence (LUKS2/dm-crypt for optional encrypted persistent storage)
+# Persistence is optional and user-controlled — never enabled automatically.
+# ---------------------------------------------------------------------------
+cryptsetup
+
+# ---------------------------------------------------------------------------
+# USB removal monitor (udev for device event monitoring)
+# ---------------------------------------------------------------------------
+udev
+
+# ---------------------------------------------------------------------------
+# Firewall (nftables: packet filtering, default deny inbound)
+# ---------------------------------------------------------------------------
+nftables
+
+# ---------------------------------------------------------------------------
+# Mandatory Access Control (apparmor)
+# ---------------------------------------------------------------------------
+apparmor
+apparmor-utils
+
+# ---------------------------------------------------------------------------
+# Secure Boot (sbsigntool, openssl)
+# ---------------------------------------------------------------------------
+sbsigntool
+openssl
+
+# ---------------------------------------------------------------------------
+# Tor Anonymity Proxy
+# ---------------------------------------------------------------------------
+tor
+torsocks
+
+# ---------------------------------------------------------------------------
+# Hardware / firmware support (non-free-firmware archive area)
+# Required for WiFi, GPU, audio, CPU microcode on lite variant.
+# ---------------------------------------------------------------------------
+firmware-linux
+firmware-iwlwifi
+firmware-realtek
+firmware-brcm80211
+firmware-atheros
+firmware-ath9k-htc
+firmware-amd-graphics
+firmware-misc-nonfree
+firmware-sof-signed
+firmware-ti-connectivity
+intel-microcode
+amd64-microcode
+
+# ---------------------------------------------------------------------------
+# Secure Boot (Phase 5+)
+# sbsigntool: Sign boot components for UEFI Secure Boot
+# openssl: Generate MOK key pairs for Secure Boot signing
+# shim-signed: Microsoft-signed shim for UEFI Secure Boot chain
+# ---------------------------------------------------------------------------
+sbsigntool
+openssl
+shim-signed

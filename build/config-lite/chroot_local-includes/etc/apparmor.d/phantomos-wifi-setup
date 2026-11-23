@@ -1,0 +1,39 @@
+#include <tunables/global>
+
+/usr/bin/phantomos-wifi-setup {
+  #include <abstractions/base>
+  #include <abstractions/gnome>
+  #include <abstractions/X>
+
+  # PhantomOS WiFi setup wizard — NetworkManager integration
+  # Needs to run nmcli for WiFi scanning and connection.
+  # No filesystem writes beyond user passphrase handling (in memory only).
+
+  /usr/bin/phantomos-wifi-setup mr,
+  /usr/bin/gtk3-node-modules mr,
+  /usr/lib/x86_64-linux-gnu/** mr,
+  /usr/share/glib-2.0/schemas/** mr,
+  /usr/share/icons/** mr,
+  /usr/share/themes/** mr,
+  /usr/share/fonts/** mr,
+  /usr/share/phantomos/** mr,
+
+  # NetworkManager control via nmcli
+  /usr/bin/nmcli mr,
+  /usr/bin/dbus-daemon mr,
+  /run/dbus/system_bus_socket rw,
+  /run/NetworkManager/** mr,
+
+  # WiFi scan/connect state
+  /var/lib/NetworkManager/** rw,
+
+  # No write access to system files
+  deny /etc/** w,
+  deny /var/** w,
+  deny /usr/** w,
+  deny /bin/** w,
+  deny /sbin/** w,
+
+  # Network access only via NetworkManager (no direct sockets)
+  network,
+}

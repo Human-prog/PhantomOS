@@ -1,0 +1,38 @@
+#include <tunables/global>
+
+/usr/bin/phantomos-system-monitor {
+  #include <abstractions/base>
+  #include <abstractions/gnome>
+  #include <abstractions/X>
+
+  # PhantomOS system monitor — /proc read-only observation
+  # CPU, memory, load, processes — no system modification
+
+  /usr/bin/phantomos-system-monitor mr,
+  /usr/bin/gtk3-node-modules mr,
+  /usr/lib/x86_64-linux-gnu/** mr,
+  /usr/share/glib-2.0/schemas/** mr,
+  /usr/share/icons/** mr,
+  /usr/share/themes/** mr,
+  /usr/share/fonts/** mr,
+  /usr/share/phantomos/** mr,
+
+  # /proc read-only
+  /proc/stat mr,
+  /proc/meminfo mr,
+  /proc/loadavg mr,
+  /proc/uptime mr,
+  /proc/[0-9]*/stat mr,
+  /proc/[0-9]*/status mr,
+
+  # No write access
+  deny /etc/** w,
+  deny /var/** w,
+  deny /usr/** w,
+  deny /bin/** w,
+  deny /sbin/** w,
+  deny /proc/** w,
+
+  # No network access
+  network deny all,
+}

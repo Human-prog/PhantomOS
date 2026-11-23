@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+#
+# phantomos-nuke-wipe — PhantomOS Emergency Nuke Wipe
+#
+# Triggered by duress/nuke password entry or USB unplug-with-wipe.
+# Shreds the LUKS persistence header (making encrypted persistence
+# unrecoverable), shreds the runtime overlay upperdir, then powers off.
+#
+# No custom cryptography — uses shred + cryptsetup only.
+# Must run as root (block device access).
+#
+
+import subprocess
+import os
+import sys
+import time
+
+NUKE_HASH_FILE = "/etc/phantomos/nuke-password.hash"
+
+
+def run_cmd(cmd, timeout=30):
+    try:
+        p = subprocess.run(
+            cmd if isinstance(cmd, list) else cmd.split(),
+            capture_output=True, text=True, timeout=timeout,
+        )
+        return p.returncode, p.stdout.strip(), p.stderr.strip()
+    except Exception as e:
+        return -1, "", str(e)
+
+
+def find_persistence_device():
+    """Find the underlying LUKS partition for phantomos-persistence."""
+    rc, out, _ = run_cmd(["cryptsetup", "status", "phantomos-persistence"])
+    if rc != 0 or not out:
+        return None
+    for line in out.splitlines():
+        if line.startswith("device:"):
+            return line.split(":", 1)[1].strip()
+    return None
+
+
+def shred_path(path, passes=1):
+    """Shred a file or device with random data, then zero."""
+    if not os.path.exists(path):
+        return False, f"not found: {path}"
+    rc, _, err = run_cmd(["shred", "-n", str(passes), "-z", path], timeout=60)
+    return rc == 0, err if rc != 0 else ""
+
+
+def wipe_luks_header(device):
+    """Shred the first 2MB of a LUKS partition (header + keyslots)."""
+    rc, _, err = run_cmd(["shred", "-n", "1", "-z", "-s", "2M", device], timeout=60)
+    return rc == 0, err if rc != 0 else ""
+
+
+def get_device_size(device):
+    """Return device size in bytes using blockdev, or None."""
+    rc, out, _ = run_cmd(["blockdev", "--getsize64", device])
+    if rc != 0:
+        return None
+    try:
+        return int(out.strip())
+    except ValueError:
+        return None
+
+def wipe_luks_secondary_header(device):
+    """Shred the last few MB where LUKS2 stores its secondary header backup."""
+    size = get_device_size(device)
+    if not size or size < 4 * 1024 * 1024:
+        return False, f"cannot determine size of {device}"
+    skip_sectors = size // 512 - 4096
+    if skip_sectors < 0:
+        skip_sectors = 0
+    rc, _, err = run_cmd(
+        ["shred", "-n", "1", "-z", "-s", "2M", "-o", str(skip_sectors * 512), device],
+        timeout=60,
+    )
+    return rc == 0, err if rc != 0 else ""
+
+def get_boot_device_for_nuke():
+    """Return the boot USB device path for scanning inactive LUKS partitions."""
+    rc, out, _ = run_cmd(["mount"])
+    if rc == 0 and out:
+        for line in out.splitlines():
+            if " /run/live/medium " in line:
+                dev = line.split()[0]
+                import re
+                m = re.match(r"(/dev/\D+?)\d+$", dev)
+                if m:
+                    return m.group(1)
+                m = re.match(r"(/dev/\D+?p)\d+$", dev)
+                if m:
+                    return m.group(1)[:-1]
+    return None
+
+def wipe_overlay():
+    """Shred the overlayfs upperdir contents (runtime changes)."""
+    upperdir = None
+    rc, out, _ = run_cmd(["mount"])
+    if rc == 0:
+        for line in out.splitlines():
+            if "overlay" in line:
+                for part in line.split(","):
+                    part = part.strip()
+                    if part.startswith("upperdir="):
+                        upperdir = part.split("=", 1)[1]
+                        break
+    if not upperdir:
+        return False, "overlay upperdir not found"
+    if not os.path.isdir(upperdir):
+        return False, f"upperdir not a directory: {upperdir}"
+    for root, _dirs, files in os.walk(upperdir):
+        for name in files:
+            fpath = os.path.join(root, name)
+            shred_path(fpath, passes=1)
+    # H2: Remove files and directories to scrub directory entries / filenames
+    for root, dirs, files in os.walk(upperdir, topdown=False):
+        for name in files:
+            fpath = os.path.join(root, name)
+            try:
+                os.remove(fpath)
+            except OSError:
+                pass
+        for name in dirs:
+            dpath = os.path.join(root, name)
+            try:
+                os.rmdir(dpath)
+            except OSError:
+                pass
+
+    return True, ""
+
+
+def verify_nuke_password(password: str) -> bool:
+    """Check a password against the stored nuke hash."""
+    if not os.path.exists(NUKE_HASH_FILE):
+        return False
+    try:
+        with open(NUKE_HASH_FILE, "r") as f:
+            stored = f.read().strip()
+    except OSError:
+        return False
+    if not stored.startswith("$pbkdf2-sha256$"):
+        return False
+    parts = stored.split("$")
+    # $pbkdf2-sha256$600000$salt$derived
+    if len(parts) != 5:
+        return False
+    try:
+        iterations = int(parts[2])
+        salt = bytes.fromhex(parts[3])
+        derived = bytes.fromhex(parts[4])
+    except (ValueError, IndexError):
+        return False
+    import hashlib
+    computed = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations)
+    return computed == derived
+
+
+def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "verify-nuke":
+        # Read password from stdin, exit 0 if it matches the nuke hash
+        password = sys.stdin.read().strip()
+        if verify_nuke_password(password):
+            sys.exit(0)
+        sys.exit(1)
+
+    print("[phantomos-nuke-wipe] EMERGENCY WIPE INITIATED", file=sys.stderr)
+
+    # 1. Wipe LUKS persistence header
+    dev = find_persistence_device()
+    if dev:
+        ok, err = wipe_luks_header(dev)
+        if ok:
+            print(f"[phantomos-nuke-wipe] LUKS header shredded: {dev}", file=sys.stderr)
+        else:
+            print(f"[phantomos-nuke-wipe] LUKS header wipe failed: {err}", file=sys.stderr)
+        # H1: Also wipe LUKS2 secondary header backup at end of device
+        ok2, err2 = wipe_luks_secondary_header(dev)
+        if ok2:
+            print(f"[phantomos-nuke-wipe] LUKS secondary header shredded: {dev}", file=sys.stderr)
+        else:
+            print(f"[phantomos-nuke-wipe] LUKS secondary header wipe failed: {err2}", file=sys.stderr)
+    else:
+        print("[phantomos-nuke-wipe] No active LUKS persistence device found.", file=sys.stderr)
+        # M2: Scan boot device partitions for inactive LUKS signatures
+        boot_dev = get_boot_device_for_nuke()
+        if boot_dev:
+            print(f"[phantomos-nuke-wipe] Scanning {boot_dev} partitions for inactive LUKS...", file=sys.stderr)
+            rc, out, _ = run_cmd(["lsblk", "-lp", "-o", "NAME", boot_dev], timeout=10)
+            if rc == 0:
+                for part in out.splitlines():
+                    part = part.strip()
+                    if not part or part == "NAME":
+                        continue
+                    rc2, _, _ = run_cmd(["cryptsetup", "isLuks", part], timeout=5)
+                    if rc2 == 0:
+                        print(f"[phantomos-nuke-wipe] Found inactive LUKS partition: {part}", file=sys.stderr)
+                        ok3, err3 = wipe_luks_header(part)
+                        ok4, err4 = wipe_luks_secondary_header(part)
+                        if ok3 and ok4:
+                            print(f"[phantomos-nuke-wipe] Inactive LUKS partition wiped: {part}", file=sys.stderr)
+                        else:
+                            print(f"[phantomos-nuke-wipe] Failed to wipe {part}: {err3} {err4}", file=sys.stderr)
+
+    # 2. Wipe overlay upperdir
+    ok, err = wipe_overlay()
+    if ok:
+        print("[phantomos-nuke-wipe] Overlay upperdir shredded.", file=sys.stderr)
+    else:
+        print(f"[phantomos-nuke-wipe] Overlay wipe failed: {err}", file=sys.stderr)
+
+    # 3. Sync and power off
+    run_cmd("sync")
+    time.sleep(2)
+    subprocess.run(["systemctl", "poweroff"], check=False)
+
+
+if __name__ == "__main__":
+    main()

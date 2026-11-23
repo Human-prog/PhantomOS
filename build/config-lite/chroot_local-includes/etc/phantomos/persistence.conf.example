@@ -1,0 +1,22 @@
+# PhantomOS persistence configuration
+#
+# This file lives at the root of the encrypted persistence partition and
+# lists the directories that live-boot should overlay from the persistence
+# device on each boot. One directory per line. Paths are absolute.
+#
+# Example:
+#   /home
+#   /etc
+#   /var/lib/phantomos
+#
+# Privacy note: only add directories containing user data or system
+# configuration you want to survive reboot. Avoid persisting /root or
+# directories containing credentials unless the persistence partition is
+# encrypted (it is — LUKS2).
+#
+# To activate persistence, boot with the 'persistent' kernel parameter
+# (use the 'PhantomOS (Encrypted Persistence)' GRUB entry).
+
+/home
+/etc
+/var/lib/phantomos

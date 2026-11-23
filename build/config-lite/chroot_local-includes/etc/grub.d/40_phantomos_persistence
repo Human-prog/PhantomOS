@@ -1,0 +1,8 @@
+#!/bin/sh
+exec tail -n +3 $0
+# PhantomOS persistence boot entry
+menuentry 'PhantomOS (Encrypted Persistence)' --class phantomos --class os {
+    set gfxpayload=keep
+    linux /live/vmlinuz boot=live components quiet splash persistent
+    initrd /live/initrd.img
+}

@@ -1,0 +1,81 @@
+/* ============================================================================
+   HERMES OS — Design System Tokens (Visual Layer Only)
+   Source: HERMES Operating Environment design specification
+   Scope: Colors, typography, spacing, motion — visual layer only.
+   Core infrastructure (kernel, packages, services, security) is untouched.
+   ============================================================================ */
+
+/* ── Color system ── */
+/* Dark neutral surfaces (~85%) */
+--hermes-color-void: #050505;      /* deepest surface — boot, lockscreen */
+--hermes-color-obsidian: #0C0C0C;  /* panels, window chrome */
+--hermes-color-carbon: #171717;    /* elevated surfaces, cards */
+--hermes-color-graphite: #252525;  /* borders, input fields, subtle dividers */
+--hermes-color-ash: #858585;       /* disabled text, secondary labels */
+
+/* Monochrome visualization (~10%) */
+--hermes-color-signal-white: #E8E8E8;  /* primary text, data visualization */
+
+/* Amber accents (~5%) — interaction and identity only */
+--hermes-color-amber: #FFC400;     /* primary accent, focus states, active elements */
+--hermes-color-deep-amber: #8C6500; /* pressed/active states */
+--hermes-color-signal-orange: #FF7043; /* attention, warnings */
+
+/* Semantic colors */
+--hermes-color-success: #6FB06F;   /* muted green */
+--hermes-color-warning: #FF7043;   /* orange */
+--hermes-color-error: #B34040;     /* muted red */
+--hermes-color-info: #E8E8E8;      /* cool white */
+--hermes-color-disabled: #858585;  /* gray */
+
+/* ── Typography ── */
+/* Main UI: Inter */
+--hermes-font-ui: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+/* Technical information: IBM Plex Mono */
+--hermes-font-mono: "IBM Plex Mono", "Ubuntu Mono", "JetBrains Mono", monospace;
+/* HERMES branding: pixel / operator-style display */
+--hermes-font-display: "HERMES Pixel", "Courier New", monospace;
+
+/* Type scale */
+--hermes-text-display: 48px;
+--hermes-text-page-title: 30px;
+--hermes-text-section-title: 20px;
+--hermes-text-body: 15px;
+--hermes-text-technical-label: 12px;
+--hermes-text-micro-telemetry: 10px;
+
+/* ── Spacing (8px grid) ── */
+--hermes-space-1: 4px;
+--hermes-space-2: 8px;
+--hermes-space-3: 12px;
+--hermes-space-4: 16px;
+--hermes-space-5: 24px;
+--hermes-space-6: 32px;
+
+/* ── Component rules ── */
+--hermes-border-width: 1px;
+--hermes-border-radius-sm: 4px;
+--hermes-border-radius-md: 6px;
+--hermes-border-radius-lg: 8px;
+
+/* ── Motion ── */
+--hermes-motion-micro: 125ms;
+--hermes-motion-window: 210ms;
+--hermes-motion-panel: 175ms;
+
+/* ── Surface palette (for component composition) ── */
+--hermes-surface-bg: var(--hermes-color-void);
+--hermes-surface-panel: var(--hermes-color-obsidian);
+--hermes-surface-card: var(--hermes-color-carbon);
+--hermes-surface-border: var(--hermes-color-graphite);
+--hermes-surface-text: var(--hermes-color-signal-white);
+--hermes-surface-text-muted: var(--hermes-color-ash);
+--hermes-surface-accent: var(--hermes-color-amber);
+
+/* ── Layer color hints (interface architecture) ── */
+/* 01 Identity — amber */
+/* 02 Shell — graphite */
+/* 03 Workspace — carbon */
+/* 04 Intelligence — obsidian */
+/* 05 Telemetry — signal white */
+/* 06 Core — void */

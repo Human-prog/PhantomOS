@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=PhantomOS Tor Proxy
+Comment=Manage Tor anonymity proxy (SOCKS on 127.0.0.1:9050)
+Exec=phantomos-tor-proxy start
+Icon=network-vpn
+Terminal=false
+Type=Application
+Categories=System;Settings;Network;Security;
+Keywords=tor;onion;proxy;anonymity;privacy;

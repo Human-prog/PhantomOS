@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=PhantomOS Custom Hash Security
+Comment=Custom cipher hash password and file integrity tools
+Exec=/usr/bin/python3 /usr/share/phantomos-custom-hash/phantomos_custom_hash.py
+Icon=accessories-calculator
+Terminal=true
+Type=Application
+Categories=System;Settings;Security;
+Keywords=custom-cipher;hash;integrity;security;

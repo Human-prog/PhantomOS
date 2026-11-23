@@ -1,0 +1,16 @@
+[Unit]
+Description=PhantomOS SHA-256 Boot Integrity Check
+Before=graphical.target
+Before=lightdm.service
+ConditionPathExists=/etc/phantomos/custom-integrity.manifest
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/phantomos-custom-hash-check
+StandardInput=tty-force
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=graphical.target

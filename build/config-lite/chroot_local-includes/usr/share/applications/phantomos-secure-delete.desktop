@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=PhantomOS Secure Delete
+Comment=Permanently shred files and folders
+Exec=phantomos-secure-delete
+Icon=edit-delete
+Terminal=false
+Type=Application
+Categories=System;Settings;Security;
+Keywords=shred;delete;secure;wipe;privacy;

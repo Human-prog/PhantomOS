@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=PhantomOS Persistence Setup
+Comment=Create encrypted LUKS2 persistent storage on boot USB
+Exec=phantomos-persistence-auto
+Icon=drive-removable-media
+Terminal=false
+Type=Application
+Categories=System;Settings;Security;
+Keywords=persistence;luks;encryption;usb;

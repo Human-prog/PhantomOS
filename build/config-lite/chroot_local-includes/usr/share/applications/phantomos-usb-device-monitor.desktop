@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=PhantomOS USB Device Monitor
+Comment=List USB devices and identify the boot device
+Exec=phantomos-usb-device-monitor
+Icon=drive-removable-media
+Terminal=false
+Type=Application
+Categories=System;Monitor;Hardware;
+Keywords=phantomos;usb;device;monitor;hardware;

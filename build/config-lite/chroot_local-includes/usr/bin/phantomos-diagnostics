@@ -1,0 +1,308 @@
+#!/usr/bin/env python3
+#
+# phantomos-diagnostics — PhantomOS System Diagnostics (Phase 6)
+#
+# Displays system diagnostic information:
+#   - Kernel version and architecture
+#   - CPU information (model, cores, flags)
+#   - Memory information
+#   - Boot messages (dmesg tail)
+#   - Active services (systemctl)
+#   - Loaded kernel modules (lsmod)
+#
+# Reads from established Linux interfaces only. Read-only observation.
+# No telemetry, no external connections.
+
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, GLib
+import subprocess
+import shlex
+import os
+
+
+def run_cmd(cmd):
+    """Run a command and return (returncode, stdout, stderr)."""
+    try:
+        p = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=5)
+        return p.returncode, p.stdout.strip(), p.stderr.strip()
+    except Exception as e:
+        return -1, "", str(e)
+
+
+def read_file(path):
+    """Read a file and return its contents stripped, or '' on failure."""
+    try:
+        with open(path, "r") as f:
+            return f.read().strip()
+    except Exception:
+        return ""
+
+
+def get_kernel_info():
+    """Get kernel version and architecture."""
+    uname = read_file("/proc/version")
+    arch = read_file("/proc/sys/kernel/osrelease")
+    return uname, arch
+
+
+def get_cpu_info():
+    """Get CPU model and core count from /proc/cpuinfo."""
+    content = read_file("/proc/cpuinfo")
+    model = ""
+    cores = 0
+    for line in content.splitlines():
+        if line.startswith("model name"):
+            m = re.search(r"model name\s*:\s*(.+)", line)
+            if m:
+                model = m.group(1).strip()
+        elif line.startswith("processor"):
+            cores += 1
+    return model, cores
+
+
+def get_memory_info():
+    """Get memory info from /proc/meminfo."""
+    info = {}
+    content = read_file("/proc/meminfo")
+    for line in content.splitlines():
+        if ":" in line:
+            key, val = line.split(":", 1)
+            import re as _re
+            m = _re.match(r"\s*(\d+)", val)
+            if m:
+                info[key.strip()] = int(m.group(1))
+    return info
+
+
+def get_dmesg_tail(lines=30):
+    """Get the tail of dmesg output."""
+    rc, out, _ = run_cmd(["dmesg"])
+    if rc != 0:
+        return "(dmesg not available)"
+    return "\n".join(out.splitlines()[-lines:])
+
+
+def get_active_services(limit=20):
+    """Get list of active systemd services."""
+    rc, out, _ = run_cmd(
+        "systemctl list-units --type=service --state=running "
+        "--no-pager --no-legend"
+    )
+    if rc != 0:
+        return []
+    services = []
+    for line in out.splitlines()[:limit]:
+        parts = line.split()
+        if parts:
+            services.append(parts[0])
+    return services
+
+
+def get_loaded_modules(limit=20):
+    """Get list of loaded kernel modules."""
+    rc, out, _ = run_cmd("lsmod --noheadings")
+    if rc != 0:
+        return []
+    modules = []
+    for line in out.splitlines()[:limit]:
+        parts = line.split()
+        if parts:
+            modules.append(parts[0])
+    return modules
+
+
+import re
+
+
+class DiagnosticsWindow(Gtk.Window):
+    def __init__(self):
+        Gtk.Window.__init__(self, title="PhantomOS System Diagnostics")
+        self.set_default_size(800, 600)
+        self.set_border_width(12)
+
+        vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.add(vbox)
+
+        header = Gtk.Label()
+        header.set_markup("<b>PhantomOS System Diagnostics</b>")
+        header.set_xalign(0)
+        vbox.pack_start(header, False, False, 0)
+
+        # Notebook with tabs
+        notebook = Gtk.Notebook()
+        vbox.pack_start(notebook, True, True, 0)
+
+        notebook.append_page(self._system_page(), Gtk.Label(label="System"))
+        notebook.append_page(self._hardware_page(), Gtk.Label(label="Hardware"))
+        notebook.append_page(self._boot_page(), Gtk.Label(label="Boot Messages"))
+        notebook.append_page(self._services_page(), Gtk.Label(label="Services"))
+        notebook.append_page(self._modules_page(), Gtk.Label(label="Modules"))
+
+        self.show_all()
+        self._refresh_all()
+
+    def _refresh_all(self):
+        pass  # Data loaded on page creation
+
+    # ------------------------------------------------------------------
+    # Page builders
+    # ------------------------------------------------------------------
+    def _system_page(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        box.set_border_width(12)
+
+        kernel, arch = get_kernel_info()
+        mem = get_memory_info()
+
+        lines = []
+        lines.append(f"Kernel version: {kernel}")
+        lines.append(f"Kernel release: {arch}")
+        lines.append(f"Hostname: {read_file('/etc/hostname')}")
+        lines.append("")
+        lines.append("Memory:")
+        lines.append(f"  Total: {mem.get('MemTotal', 0) // 1024} MiB")
+        lines.append(f"  Available: {mem.get('MemAvailable', 0) // 1024} MiB")
+        lines.append(f"  Free: {mem.get('MemFree', 0) // 1024} MiB")
+        lines.append(f"  Buffers: {mem.get('Buffers', 0) // 1024} MiB")
+        lines.append(f"  Cached: {mem.get('Cached', 0) // 1024} MiB")
+        lines.append("")
+        lines.append("Swap:")
+        lines.append(f"  Total: {mem.get('SwapTotal', 0) // 1024} MiB")
+        lines.append(f"  Free: {mem.get('SwapFree', 0) // 1024} MiB")
+
+        view = Gtk.TextView()
+        view.set_editable(False)
+        view.set_cursor_visible(False)
+        view.set_wrap_mode(Gtk.WrapMode.WORD)
+        buf = view.get_buffer()
+        buf.set_text("\n".join(lines))
+        sw = Gtk.ScrolledWindow()
+        sw.set_hexpand(True)
+        sw.set_vexpand(True)
+        sw.add(view)
+        return sw
+
+    def _hardware_page(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        box.set_border_width(12)
+
+        model, cores = get_cpu_info()
+
+        lines = []
+        lines.append("CPU:")
+        lines.append(f"  Model: {model or 'unknown'}")
+        lines.append(f"  Cores: {cores}")
+        lines.append("")
+        lines.append("Boot device identification:")
+        boot_dev = self._identify_boot_device()
+        lines.append(f"  Boot device: {boot_dev or 'not identified'}")
+
+        view = Gtk.TextView()
+        view.set_editable(False)
+        view.set_cursor_visible(False)
+        view.set_wrap_mode(Gtk.WrapMode.WORD)
+        buf = view.get_buffer()
+        buf.set_text("\n".join(lines))
+        sw = Gtk.ScrolledWindow()
+        sw.set_hexpand(True)
+        sw.set_vexpand(True)
+        sw.add(view)
+        return sw
+
+    def _boot_page(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        box.set_border_width(12)
+
+        dmesg = get_dmesg_tail(40)
+
+        view = Gtk.TextView()
+        view.set_editable(False)
+        view.set_cursor_visible(False)
+        view.set_wrap_mode(Gtk.WrapMode.WORD)
+        buf = view.get_buffer()
+        buf.set_text(dmesg)
+        sw = Gtk.ScrolledWindow()
+        sw.set_hexpand(True)
+        sw.set_vexpand(True)
+        sw.add(view)
+        return sw
+
+    def _services_page(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        box.set_border_width(12)
+
+        services = get_active_services(30)
+
+        lines = ["Active services:"]
+        lines.append("-" * 40)
+        for s in services:
+            lines.append(f"  {s}")
+        if not services[1:]:
+            lines.append("  (none found)")
+
+        view = Gtk.TextView()
+        view.set_editable(False)
+        view.set_cursor_visible(False)
+        view.set_wrap_mode(Gtk.WrapMode.WORD)
+        buf = view.get_buffer()
+        buf.set_text("\n".join(lines))
+        sw = Gtk.ScrolledWindow()
+        sw.set_hexpand(True)
+        sw.set_vexpand(True)
+        sw.add(view)
+        return sw
+
+    def _modules_page(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        box.set_border_width(12)
+
+        modules = get_loaded_modules(40)
+
+        lines = ["Loaded kernel modules:"]
+        lines.append("-" * 40)
+        for m in modules:
+            lines.append(f"  {m}")
+        if not modules[1:]:
+            lines.append("  (none found)")
+
+        view = Gtk.TextView()
+        view.set_editable(False)
+        view.set_cursor_visible(False)
+        view.set_wrap_mode(Gtk.WrapMode.WORD)
+        buf = view.get_buffer()
+        buf.set_text("\n".join(lines))
+        sw = Gtk.ScrolledWindow()
+        sw.set_hexpand(True)
+        sw.set_vexpand(True)
+        sw.add(view)
+        return sw
+
+    def _identify_boot_device(self):
+        """Identify the boot device."""
+        try:
+            p = subprocess.run(["mount"], capture_output=True, text=True, timeout=5)
+            out = p.stdout
+        except Exception:
+            out = ""
+        for line in out.splitlines():
+            if " /run/live/medium " in line:
+                dev = line.split()[0]
+                import re as _re
+                m = _re.match(r"(/dev/\D+?)\d+$", dev)
+                if m:
+                    return m.group(1)
+                m = _re.match(r"(/dev/\d+.*)", dev)
+                if m:
+                    return m.group(1)
+                return dev
+        return None
+
+
+def main():
+    app = DiagnosticsWindow()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

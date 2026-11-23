@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=PhantomOS Journalist Guide
+Comment=Privacy and security guide for journalists using PhantomOS
+Exec=mousepad /usr/share/phantomos/docs/JOURNALISTS.md
+Icon=text-x-markdown
+Terminal=false
+Categories=Office;Documentation;
+Keywords=journalist;guide;privacy;security;

@@ -1,0 +1,264 @@
+#!/usr/bin/env python3
+#
+# phantomos-usb-device-monitor — PhantomOS USB Device Monitor (Phase 6)
+#
+# Lists all USB devices connected to the system and distinguishes the boot
+# device from other removable USB devices. Companion to the USB removal
+# manager (phantomos-usb-monitor).
+#
+# Uses established Linux interfaces: /sys/bus/usb/devices, lsusb,
+# /proc/cmdline, /run/live/medium, /proc/mounts.
+# Read-only observation; no system state is modified.
+# No telemetry, no external connections.
+
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, GLib
+import os
+import re
+import subprocess
+import shlex
+
+
+def read_file(path):
+    """Read a file and return its contents stripped, or '' on failure."""
+    try:
+        with open(path, "r") as f:
+            return f.read().strip()
+    except Exception:
+        return ""
+
+
+def identify_boot_device():
+    """Identify the boot device from live-boot sources.
+
+    Returns the parent block device (e.g., /dev/sdb) or None.
+    """
+    # Method 1: /run/live/medium mount point
+    rc, out, _ = subprocess.run(
+        ["mount"], capture_output=True, text=True, timeout=5
+    ).__reduce__() and (None, "", "") or (None, "", "")
+    # Fall back to simpler approach
+    try:
+        p = subprocess.run(["mount"], capture_output=True, text=True, timeout=5)
+        out = p.stdout
+    except Exception:
+        out = ""
+    for line in out.splitlines():
+        if " /run/live/medium " in line:
+            dev = line.split()[0]
+            return strip_partition(dev)
+    # Method 2: root filesystem device
+    try:
+        p = subprocess.run(["mount"], capture_output=True, text=True, timeout=5)
+        out = p.stdout
+    except Exception:
+        out = ""
+    for line in out.splitlines():
+        if " on / type " in line:
+            dev = line.split()[0]
+            return strip_partition(dev)
+    return None
+
+
+def strip_partition(dev):
+    """Strip partition number to get the parent device."""
+    m = re.match(r"(/dev/\D+?)\d+$", dev)
+    if m:
+        return m.group(1)
+    m = re.match(r"(/dev/\d+.*)", dev)
+    if m:
+        return m.group(1)
+    return dev
+
+
+def get_usb_devices():
+    """Enumerate USB devices from /sys/bus/usb/devices.
+
+    Returns list of dicts: bus, devnum, product, manufacturer, speed,
+    maxchild, and whether it's the boot device.
+    """
+    boot_dev = identify_boot_device()
+    usb_root = "/sys/bus/usb/devices"
+    devices = []
+    try:
+        for entry in os.listdir(usb_root):
+            # Only look at device entries (format: X-Y or X-Y.Z)
+            if not re.match(r"^\d+-\d+", entry):
+                continue
+            dev_path = os.path.join(usb_root, entry)
+            product = read_file(os.path.join(dev_path, "product"))
+            manufacturer = read_file(os.path.join(dev_path, "manufacturer"))
+            speed = read_file(os.path.join(dev_path, "speed"))
+            maxchild = read_file(os.path.join(dev_path, "maxchild"))
+            # Get bus/device numbers from devname
+            devname = read_file(os.path.join(dev_path, "devname"))
+            devices.append({
+                "sysfs": entry,
+                "product": product or "Unknown device",
+                "manufacturer": manufacturer or "",
+                "speed": speed or "",
+                "maxchild": maxchild or "",
+                "devname": devname or "",
+                "is_boot": is_boot_usb(dev, boot_dev),
+            })
+    except Exception:
+        pass
+    return devices
+
+
+def is_boot_usb(sysfs_name, boot_dev):
+    """Determine if a USB sysfs device is associated with the boot device."""
+    # Check if any block device under this USB sysfs path matches boot_dev
+    usb_path = f"/sys/bus/usb/devices/{sysfs_name}"
+    for root, dirs, files in os.walk(usb_path):
+        for d in dirs:
+            if d.startswith("block"):
+                block_path = os.path.join(root, d)
+                for b in os.listdir(block_path):
+                    dev_node = f"/dev/{b}"
+                    if dev_node == boot_dev:
+                        return True
+                    # Also check if parent matches (e.g., sdb1 -> sdb)
+                    if boot_dev and b.startswith(boot_dev.split("/")[-1]):
+                        return True
+    return False
+
+
+def get_lsusb():
+    """Get lsusb output for additional device details.
+
+    Returns list of dicts: bus, device, id, description.
+    """
+    try:
+        p = subprocess.run(["lsusb"], capture_output=True, text=True, timeout=5)
+        out = p.stdout
+    except Exception:
+        return []
+    entries = []
+    for line in out.splitlines():
+        # Bus 001 Device 002: ID 1234:5678 Description
+        m = re.match(r"Bus (\d+) Device (\d+): ID (\w{4}):(\w{4}) (.+)", line)
+        if m:
+            entries.append({
+                "bus": m.group(1),
+                "device": m.group(2),
+                "id": f"{m.group(3)}:{m.group(4)}",
+                "desc": m.group(5),
+            })
+    return entries
+
+
+class UsbDeviceMonitorWindow(Gtk.Window):
+    def __init__(self):
+        Gtk.Window.__init__(self, title="PhantomOS USB Device Monitor")
+        self.set_default_size(800, 500)
+        self.set_border_width(12)
+
+        self.boot_device = identify_boot_device()
+
+        vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.add(vbox)
+
+        header = Gtk.Label()
+        header.set_markup("<b>PhantomOS USB Device Monitor</b>")
+        header.set_xalign(0)
+        vbox.pack_start(header, False, False, 0)
+
+        # Boot device info
+        boot_frame = Gtk.Frame(label="Boot Device")
+        vbox.pack_start(boot_frame, False, False, 0)
+        boot_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        boot_box.set_border_width(12)
+        boot_frame.add(boot_box)
+
+        self.boot_label = Gtk.Label()
+        self.boot_label.set_xalign(0)
+        boot_box.pack_start(self.boot_label, False, False, 0)
+
+        self.boot_note = Gtk.Label()
+        self.boot_note.set_xalign(0)
+        self.boot_note.set_line_wrap(True)
+        boot_box.pack_start(self.boot_note, False, False, 0)
+
+        # USB devices section
+        usb_frame = Gtk.Frame(label="USB Devices")
+        vbox.pack_start(usb_frame, True, True, 0)
+        usb_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        usb_box.set_border_width(12)
+        usb_frame.add(usb_box)
+
+        self.usb_view = Gtk.TextView()
+        self.usb_view.set_editable(False)
+        self.usb_view.set_cursor_visible(False)
+        self.usb_view.set_wrap_mode(Gtk.WrapMode.WORD)
+        sw = Gtk.ScrolledWindow()
+        sw.set_hexpand(True)
+        sw.set_vexpand(True)
+        sw.add(self.usb_view)
+        usb_box.pack_start(sw, True, True, 0)
+
+        # Refresh timer: update every 5 seconds
+        GLib.timeout_add_seconds(5, self._refresh_all)
+
+        self.show_all()
+        self._refresh_all()
+
+    def _refresh_all(self):
+        self.boot_device = identify_boot_device()
+        self._update_boot_info()
+        self._update_usb_devices()
+        return True
+
+    def _update_boot_info(self):
+        if self.boot_device:
+            self.boot_label.set_markup(
+                f"<b>Boot device:</b> {self.boot_device}"
+            )
+            self.boot_note.set_markup(
+                "<i>USB devices below that match this device are the boot "
+                "medium. Removing the boot medium may cause system failure.</i>"
+            )
+        else:
+            self.boot_label.set_markup(
+                "<b>Boot device:</b> not identified"
+            )
+            self.boot_note.set_markup(
+                "<i>Could not identify the boot USB device.</i>"
+            )
+
+    def _update_usb_devices(self):
+        devices = get_usb_devices()
+        lsusb = get_lsusb()
+        lines = ["SYSFS       PRODUCT                          MANUFACTURER      SPEED   BOOT"]
+        lines.append("-" * 80)
+        if not devices:
+            lines.append("(no USB devices found in /sys/bus/usb/devices)")
+        else:
+            for d in devices:
+                boot_marker = " *** BOOT ***" if d["is_boot"] else ""
+                lines.append(
+                    f"{d['sysfs']:<13} {d['product'][:30]:<30} "
+                    f"{d['manufacturer'][:18]:<18} {d['speed']:<6}"
+                    f"{boot_marker}"
+                )
+        if lsusb:
+            lines.append("")
+            lines.append("lsusb details:")
+            lines.append("-" * 40)
+            for l in lsusb:
+                lines.append(
+                    f"Bus {l['bus']} Device {l['device']}: "
+                    f"ID {l['id']}  {l['desc']}"
+                )
+        buf = self.usb_view.get_buffer()
+        buf.set_text("\n".join(lines))
+
+
+def main():
+    app = UsbDeviceMonitorWindow()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

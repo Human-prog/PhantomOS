@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- HERMES wordmark — pixel-inspired display type treatment.
+     Primary brand mark. Use on dark surfaces. Amber (#FFC400) is the accent.
+     Secondary identifier: NEXUS. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 160" shape-rendering="crispEdges">
+  <defs>
+    <linearGradient id="amberGlow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFC400" stop-opacity="1" />
+      <stop offset="60%" stop-color="#FFC400" stop-opacity="0.6" />
+      <stop offset="100%" stop-color="#FFC400" stop-opacity="0.2" />
+    </linearGradient>
+    <filter id="pixelGlow" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur stdDeviation="1.5" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+
+  <rect width="720" height="160" fill="none" />
+
+  <!-- HERMES — pixel block letterforms, 1px grid, crisp edges -->
+  <g fill="#FFC400" filter="url(#pixelGlow)">
+    <!-- H -->
+    <path d="M20 20 v120 h12 v-60 h36 v60 h12 v-120 z" />
+    <path d="M68 80 h36 v12 h-36 z" />
+    <!-- E -->
+    <path d="M116 20 v120 h12 v-60 h30 v-12 h-30 v-36 h36 v-12 h-36 z" />
+    <!-- R -->
+    <path d="M174 20 v120 h12 v-72 h26 v-12 h-26 v-36 h36 c8 0 14 4 18 12 l20 20 v-40 h-12 l-16 16 c-4 4 -10 8 -16 8 h-32 v-120 z" />
+    <!-- M -->
+    <path d="M248 20 v120 h12 v-84 l24 42 l24 -42 v84 h12 v-120 z" />
+    <path d="M272 40 l24 40 l24 -40" fill="none" stroke="#FFC400" stroke-width="12" stroke-linejoin="round" />
+    <!-- E -->
+    <path d="M332 20 v120 h12 v-60 h30 v-12 h-30 v-36 h36 v-12 h-36 z" />
+    <!-- S -->
+    <path d="M390 20 h36 v12 h-36 v30 h36 v12 h-36 v30 h36 v12 h-36 z" />
+  </g>
+
+  <!-- NEXUS — secondary identifier, smaller, letter-spaced -->
+  <text x="20" y="136" font-family="IBM Plex Mono, monospace" font-size="16" font-weight="700"
+        fill="#E8E8E8" letter-spacing="6">N E X U S   E D I T I O N</text>
+
+  <!-- Tagline -->
+  <text x="20" y="152" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="400"
+        fill="#858585" letter-spacing="2">Think. Compute. Explore.</text>
+</svg>

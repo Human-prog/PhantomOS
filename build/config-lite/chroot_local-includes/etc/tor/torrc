@@ -1,0 +1,51 @@
+#
+# PhantomOS Tor configuration
+#
+# Tor: The Onion Router — established anonymity network (RFC-style directory protocol)
+# No custom cryptography — uses standard Tor with TLS, Diffie-Hellman, and SHA-256
+#
+# Security settings:
+#   - SOCKS proxy on port 9050 (localhost only)
+#   - DNS resolution through Tor (prevents DNS leaks)
+#   - No exit node logging
+#   - Strict nodes (no unverified exit relays)
+#
+
+# --- SOCKS proxy (for applications) ---
+SOCKSPort 127.0.0.1:9050
+SOCKSPort 127.0.0.1:9053  # DNS-over-SOCKS (for DNS leak prevention)
+
+# --- DNS through Tor ---
+DNSPort 127.0.0.1:5353
+DNSResolveTimeout 30
+
+# --- Data directory ---
+DataDirectory /var/lib/tor
+
+# --- Run as tor user ---
+User tor-user
+
+# --- Logging (to journal, not disk) ---
+Log notice stdout
+Log err stdout
+
+# --- Circuit and path settings ---
+StrictNodes 1
+ExitNodes {us},{de},{nl},{fr}  # Preferred exit countries (configurable)
+StrictExitNodes 1
+
+# --- Disable features that could leak identity ---
+KeepAlivePeriod 60
+MaxCircuitDirtiness 600
+NewCircuitPeriod 30
+
+# --- No logging to disk ---
+Log notice file /dev/null  # Journal handles logging
+Log info file /dev/null
+
+# --- Disable relay mode (we are a client only) ---
+ORPort 0
+DirPort 0
+
+# --- Exclude bad exits ---
+ExcludeExitNodes {ru},{cn},{kp},{ir}

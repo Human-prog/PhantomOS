@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- HERMES WALLPAPER — NEURAL / 002
+     Network structures and connections.
+     Node-link visualization suggesting neural/tech network topology.
+     16:9 desktop version. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080">
+  <defs>
+    <radialGradient id="vignette" cx="50%" cy="50%" r="70%">
+      <stop offset="60%" stop-color="#050505" stop-opacity="1" />
+      <stop offset="100%" stop-color="#020202" stop-opacity="1" />
+    </radialGradient>
+    <filter id="nodeGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="1.2" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+    <marker id="nodeDot" markerWidth="8" markerHeight="8" refX="4" refY="4">
+      <circle cx="4" cy="4" r="3.5" fill="#E8E8E8" />
+    </marker>
+  </defs>
+
+  <!-- Base: Void -->
+  <rect width="1920" height="1080" fill="#050505" />
+  <rect width="1920" height="1080" fill="url(#vignette)" />
+
+  <!-- Neural network: nodes + connections -->
+  <g stroke="#252525" stroke-width="1" opacity="0.5">
+    <!-- Backbone connections (subtle) -->
+    <line x1="300" y1="400" x2="500" y2="300" />
+    <line x1="500" y1="300" x2="700" y2="450" />
+    <line x1="700" y1="450" x2="900" y2="320" />
+    <line x1="900" y1="320" x2="1100" y2="500" />
+    <line x1="1100" y1="500" x2="1300" y2="380" />
+    <line x1="1300" y1="380" x2="1500" y2="520" />
+    <line x1="1500" y1="520" x2="1700" y2="400" />
+    <line x1="300" y1="400" x2="300" y2="700" />
+    <line x1="300" y1="700" x2="500" y2="780" />
+    <line x1="500" y1="780" x2="700" y2="650" />
+    <line x1="700" y1="650" x2="900" y2="800" />
+    <line x1="900" y1="800" x2="1100" y2="680" />
+    <line x1="1100" y1="680" x2="1300" y2="820" />
+    <line x1="1300" y1="820" x2="1500" y2="700" />
+    <line x1="1500" y1="700" x2="1700" y2="850" />
+    <line x1="500" y1="300" x2="500" y2="780" />
+    <line x1="900" y1="320" x2="900" y2="800" />
+    <line x1="1300" y1="380" x2="1300" y2="820" />
+    <line x1="300" y1="700" x2="700" y2="650" />
+    <line x1="700" y1="650" x2="1100" y2="680" />
+    <line x1="1100" y1="680" x2="1500" y2="700" />
+  </g>
+
+  <!-- Active nodes (brighter) -->
+  <g fill="#E8E8E8" filter="url(#nodeGlow)">
+    <circle cx="300" cy="400" r="5" />
+    <circle cx="500" cy="300" r="5" />
+    <circle cx="700" cy="450" r="5" />
+    <circle cx="900" cy="320" r="5" />
+    <circle cx="1100" cy="500" r="5" />
+    <circle cx="1300" cy="380" r="5" />
+    <circle cx="1500" cy="520" r="5" />
+    <circle cx="1700" cy="400" r="5" />
+    <circle cx="300" cy="700" r="5" />
+    <circle cx="500" cy="780" r="5" />
+    <circle cx="700" cy="650" r="5" />
+    <circle cx="900" cy="800" r="5" />
+    <circle cx="1100" cy="680" r="5" />
+    <circle cx="1300" cy="820" r="5" />
+    <circle cx="1500" cy="700" r="5" />
+    <circle cx="1700" cy="850" r="5" />
+    <!-- Cross links -->
+    <circle cx="700" cy="300" r="4" fill="#858585" />
+    <circle cx="1100" cy="450" r="4" fill="#858585" />
+    <circle cx="500" cy="600" r="4" fill="#858585" />
+    <circle cx="1300" cy="600" r="4" fill="#858585" />
+  </g>
+
+  <!-- Amber accent nodes (interaction points) -->
+  <g fill="#FFC400" filter="url(#nodeGlow)">
+    <circle cx="500" cy="300" r="7" />
+    <circle cx="900" cy="800" r="7" />
+    <circle cx="1300" cy="380" r="7" />
+  </g>
+</svg>

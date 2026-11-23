@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=PhantomOS WiFi Setup
+Comment=Connect to a wireless network (NetworkManager)
+Exec=phantomos-wifi-setup
+Icon=network-wireless
+Terminal=false
+Type=Application
+Categories=System;Settings;Network;
+Keywords=wifi;wireless;network;connection;

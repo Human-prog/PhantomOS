@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+#
+# phantomos-integrity-check — Boot-time file integrity verification
+#
+# Runs early in the boot process (or on demand) to verify that critical
+# system files have not been modified. Uses salted SHA-256 hashes stored
+# in a pre-generated manifest.
+#
+# Security: Read-only verification. No system state is modified.
+# No custom cryptography — uses SHA-256 via hashlib.
+
+import sys
+import os
+
+# Add the crypto module to path
+sys.path.insert(0, "/usr/share/phantomos-crypto")
+
+try:
+    from phantomos_crypto import verify_manifest
+except ImportError:
+    # Fallback: try direct import if installed as a package
+    try:
+        import phantomos_crypto
+        verify_manifest = phantomos_crypto.verify_manifest
+    except ImportError:
+        print("ERROR: phantomos-crypto module not found")
+        sys.exit(1)
+
+
+MANIFEST_PATH = "/etc/phantomos/integrity.manifest"
+
+
+def main():
+    print("=== PhantomOS Boot Integrity Check ===")
+
+    if not os.path.exists(MANIFEST_PATH):
+        print(f"WARN: No integrity manifest found at {MANIFEST_PATH}")
+        print("      Skipping file integrity verification.")
+        print("      (This is normal on first boot before manifest is generated.)")
+        return 0
+
+    result = verify_manifest(MANIFEST_PATH)
+
+    print(f"Total files checked: {result['total']}")
+    print(f"Passed:              {result['passed']}")
+    print(f"Failed:              {len(result['failed'])}")
+    print(f"Missing:             {len(result['missing'])}")
+
+    if result["failed"]:
+        print("\nFAILED FILES:")
+        for f in result["failed"]:
+            print(f"  {f}")
+        print("\nWARNING: Critical system files have been modified!")
+        print("         Do not trust this boot environment.")
+        return 1
+
+    if result["missing"]:
+        print("\nMISSING FILES:")
+        for f in result["missing"]:
+            print(f"  {f}")
+        print("\nWARNING: Some expected files are missing.")
+        return 1
+
+    if result["total"] == 0:
+        print("No files in manifest — integrity check skipped.")
+        return 0
+
+    print("\nAll integrity checks passed.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

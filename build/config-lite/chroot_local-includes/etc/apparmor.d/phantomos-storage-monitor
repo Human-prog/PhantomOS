@@ -1,0 +1,36 @@
+#include <tunables/global>
+
+/usr/bin/phantomos-storage-monitor {
+  #include <abstractions/base>
+  #include <abstractions/gnome>
+  #include <abstractions/X>
+
+  # PhantomOS storage monitor — df, /proc/mounts, lsblk, blkid read-only
+
+  /usr/bin/phantomos-storage-monitor mr,
+  /usr/bin/gtk3-node-modules mr,
+  /usr/lib/x86_64-linux-gnu/** mr,
+  /usr/share/glib-2.0/schemas/** mr,
+  /usr/share/icons/** mr,
+  /usr/share/themes/** mr,
+  /usr/share/fonts/** mr,
+  /usr/share/phantomos/** mr,
+
+  # Storage info (read-only)
+  /proc/mounts mr,
+  /proc/partitions mr,
+  /usr/bin/df mr,
+  /usr/bin/lsblk mr,
+  /usr/bin/blkid mr,
+  /sys/block/** mr,
+
+  # No write access
+  deny /etc/** w,
+  deny /var/** w,
+  deny /usr/** w,
+  deny /bin/** w,
+  deny /sbin/** w,
+
+  # No network access
+  network deny all,
+}

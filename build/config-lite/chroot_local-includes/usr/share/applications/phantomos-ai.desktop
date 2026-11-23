@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=PhantomOS AI
+Comment=Optional local AI assistant (read-only assistance)
+Exec=phantomos-ai
+Icon=applications-artificial-intelligence
+Terminal=false
+Type=Application
+Categories=System;Settings;AI;
+Keywords=phantomos;ai;local;assistant;ollama;

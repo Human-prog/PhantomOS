@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- HERMES WALLPAPER — SIGNAL / 003
+     Frequency waves and scientific signals.
+     Sine-wave spectral bands suggesting signal analysis.
+     16:9 desktop version. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080">
+  <defs>
+    <radialGradient id="vignette" cx="50%" cy="50%" r="70%">
+      <stop offset="60%" stop-color="#050505" stop-opacity="1" />
+      <stop offset="100%" stop-color="#020202" stop-opacity="1" />
+    </radialGradient>
+  </defs>
+
+  <!-- Base: Void -->
+  <rect width="1920" height="1080" fill="#050505" />
+  <rect width="1920" height="1080" fill="url(#vignette)" />
+
+  <!-- Signal spectrum bands — stacked frequency waveforms -->
+  <g fill="none" stroke-linecap="round">
+    <!-- Band 1 — low frequency, subtle -->
+    <path d="M0 540
+      Q 80 540 160 540
+      T 320 540
+      T 480 540
+      T 640 540
+      T 800 540
+      T 960 540
+      T 1120 540
+      T 1280 540
+      T 1440 540
+      T 1600 540
+      T 1760 540
+      T 1920 540"
+          stroke="#171717" stroke-width="2" />
+    <!-- Band 2 -->
+    <path d="M0 420
+      Q 100 380 200 420
+      T 400 420
+      T 600 420
+      T 800 420
+      T 1000 420
+      T 1200 420
+      T 1400 420
+      T 1600 420
+      T 1800 420
+      T 1920 420"
+          stroke="#252525" stroke-width="1.5" />
+    <!-- Band 3 -->
+    <path d="M0 660
+      Q 120 700 240 660
+      T 480 660
+      T 720 660
+      T 960 660
+      T 1200 660
+      T 1440 660
+      T 1680 660
+      T 1920 660"
+          stroke="#252525" stroke-width="1.5" />
+    <!-- Band 4 — active, amber -->
+    <path d="M0 300
+      Q 150 260 300 300
+      T 600 300
+      T 900 300
+      T 1200 300
+      T 1500 300
+      T 1800 300
+      T 1920 300"
+          stroke="#FFC400" stroke-width="2" opacity="0.9" />
+    <!-- Band 5 -->
+    <path d="M0 780
+      Q 180 820 360 780
+      T 720 780
+      T 1080 780
+      T 1440 780
+      T 1800 780
+      T 1920 780"
+          stroke="#FFC400" stroke-width="1.5" opacity="0.5" />
+  </g>
+
+  <!-- Frequency markers (left edge) -->
+  <g fill="#858585" font-family="IBM Plex Mono, monospace" font-size="10" text-anchor="end">
+    <text x="20" y="304">-40 dB</text>
+    <text x="20" y="424">-20 dB</text>
+    <text x="20" y="544">0 dB</text>
+    <text x="20" y="664">+20 dB</text>
+    <text x="20" y="784">+40 dB</text>
+  </g>
+</svg>

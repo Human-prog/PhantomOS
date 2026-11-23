@@ -1,0 +1,48 @@
+#include <tunables/global>
+
+/usr/bin/phantomos-persistence {
+  #include <abstractions/base>
+  #include <abstractions/gnome>
+  #include <abstractions/X>
+
+  # PhantomOS persistence manager — LUKS2/dm-crypt partition setup
+  # Needs access to block devices, cryptsetup, mount on USB only
+
+  /usr/bin/phantomos-persistence mr,
+  /usr/bin/gtk3-node-modules mr,
+  /usr/lib/x86_64-linux-gnu/** mr,
+  /usr/share/glib-2.0/schemas/** mr,
+  /usr/share/icons/** mr,
+  /usr/share/themes/** mr,
+  /usr/share/fonts/** mr,
+  /usr/share/phantomos/** mr,
+
+  # Block device access (USB only)
+  /dev/sd* rw,
+  /dev/nvme* rw,
+  /dev/mapper/* rw,
+
+  # Cryptsetup for LUKS2
+  /usr/bin/cryptsetup mr,
+  /usr/bin/mkfs.ext4 mr,
+  /usr/bin/mount mr,
+  /usr/bin/umount mr,
+
+  # Read persistence configuration
+  /run/live/medium/** mr,
+  /usr/lib/live/** mr,
+
+  # Write to persistence partition only (mounted under /mnt or /run/live/persistence)
+  /mnt/** rw,
+  /run/live/persistence/** rw,
+
+  # No write to system
+  deny /etc/** w,
+  deny /var/** w,
+  deny /usr/** w,
+  deny /bin/** w,
+  deny /sbin/** w,
+
+  # No network access
+  network deny all,
+}

@@ -1,0 +1,13 @@
+===============================================================================
+                         PhantomOS - Phase 1
+              Portable Privacy-Focused Live Operating System
+===============================================================================
+
+This is a minimal bootable PhantomOS live system.
+- Runs from RAM; changes do not persist unless persistence is explicitly enabled.
+- No telemetry, no automatic cloud connections, no automatic host disk mounting.
+- The host computer's internal storage is not modified.
+
+Type 'help' for available commands or 'man phantomos' for documentation.
+
+===============================================================================

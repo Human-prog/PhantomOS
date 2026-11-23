@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=PhantomOS MAC Spoof
+Comment=Randomize MAC addresses for WiFi and Ethernet
+Exec=phantomos-mac-spoof
+Icon=network-wireless
+Terminal=false
+Type=Application
+Categories=System;Settings;Network;Security;
+Keywords=mac;spoof;privacy;tracking;network;

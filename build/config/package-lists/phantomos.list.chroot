@@ -197,50 +197,94 @@ openssl
 shim-signed
 
 # ---------------------------------------------------------------------------#
-# OSINT tools (Phase 8)
-# Open-source intelligence gathering, network reconnaissance, web
-# reconnaissance, packet analysis, and password auditing. All packages are
-# from Debian bookworm main/contrib — no core infrastructure changes.
+# OSINT / security assessment tools (Phase 8)
+# Organized like Kali Linux tool categories. All Debian bookworm packages
+# unless noted; installed into the live ISO by default.
+#
+# Category-based install via post-build script:
+#   sudo phantomos-osint-install --category info-gathering
+#   sudo phantomos-osint-install --category web
+#   sudo phantomos-osint-install --all
 # ---------------------------------------------------------------------------#
+
+# ----- 01 Information Gathering ------------------------------------------- #
 nmap
-wireshark-common
-tcpdump
-hydra
-john
-hashcat
-aircrack-ng
-netcat-openbsd
-whois
-dnsutils
 masscan
+amass
+theharvester
+recon-ng
+dnsutils
+dnsenum
+dnsrecon
+fierce
+whois
+traceroute
+mtr
+whatweb
+
+# ----- 02 Vulnerability Analysis ------------------------------------------ #
+nikto
+sslscan
+testssl.sh
 zaproxy
+
+# ----- 03 Web Application Analysis ---------------------------------------- #
 sqlmap
 dirb
 gobuster
 ffuf
-amass
-theharvester
-recon-ng
+wfuzz
+
+# ----- 04 Database Assessment --------------------------------------------- #
+sqlmap
+
+# ----- 05 Password Attacks ------------------------------------------------ #
+hydra
+john
+hashcat
+
+# ----- 06 Wireless Attacks ------------------------------------------------ #
+aircrack-ng
+macchanger
+
+# ----- 07 Reverse Engineering --------------------------------------------- #
+binwalk
+radare2
+ghidra
+objdump
+
+# ----- 08 Exploitation Tools ---------------------------------------------- #
+netcat-openbsd
 mitmproxy
 bettercap
 ettercap-text-only
-nikto
-wfuzz
-sslscan
-testssl.sh
-dnsenum
-dnsrecon
-fierce
-whatweb
-traceroute
-mtr
-macchanger
+
+# ----- 09 Sniffing & Spoofing --------------------------------------------- #
+wireshark-common
+tcpdump
+bettercap
+ettercap-text-only
+
+# ----- 10 Post Exploitation ----------------------------------------------- #
 python3-pip
 git
-# NOTE: Maltego CE, Burp Suite Community, SpiderFoot, Metasploit,
-# WPScan, Shodan, Sherlock, and other web-only tools are NOT in Debian
-# repos. The post-build OSINT installer (build/scripts/phantomos-osint-install.sh)
-# downloads them on first boot. Run: sudo phantomos-osint-install --all
+
+# ----- 11 Forensics ------------------------------------------------------- #
+sleuthkit
+foremost
+scalpel
+
+# ----- 12 Reporting Tools ------------------------------------------------- #
+# (reporting handled by journalist tools in Phase 2)
+
+# ----- 13 Social Engineering ---------------------------------------------- #
+set
+social-engineer-toolkit
+
+# NOTE: Maltego CE, Burp Suite Community, SpiderFoot, Metasploit Framework,
+# WPScan, Sherlock, Maigret, Sublist3r, and other web-only tools are NOT in
+# Debian bookworm repos. The post-build OSINT installer downloads them on
+# first boot. Run: sudo phantomos-osint-install --all
 # ---------------------------------------------------------------------------#
 # Local AI component (Phase 7 — optional)
 # ollama: Local LLM backend for phantomos-ai (read-only assistance)

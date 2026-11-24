@@ -47,55 +47,65 @@ INSTALL_DIR="/opt/phantomos-osint"
 BIN_DIR="/usr/local/bin"
 LOG_FILE="/var/log/phantomos-osint-install.log"
 
-# Tool definitions: name -> (download URL, install command, binary name)
+# Tool definitions: name -> (download URL, install command, source binary path within INSTALL_DIR, link name in BIN_DIR, category)
 declare -A TOOL_URL
 declare -A TOOL_INSTALL
-declare -A TOOL_BIN
+declare -A TOOL_SRC
+declare -A TOOL_LINK
 declare -A TOOL_CATEGORY
 
 TOOL_URL[maltego]="https://github.com/maltego/maltego/releases/download/v4.4.0/Maltego.v4.4.0.zip"
 TOOL_INSTALL[maltego]="unzip -o /tmp/maltego.zip -d \"$INSTALL_DIR/maltego\" && chmod +x \"$INSTALL_DIR/maltego/maltego\""
-TOOL_BIN[maltego]="maltego"
+TOOL_SRC[maltego]="maltego/maltego"
+TOOL_LINK[maltego]="maltego"
 TOOL_CATEGORY[maltego]="info-gathering"
 
 TOOL_URL[burpsuite]="https://portswigger.net/burp/releases/download?product=community&version=2024.9.2&type=Linux"
 TOOL_INSTALL[burpsuite]="chmod +x /tmp/burpsuite_installer.sh && /tmp/burpsuite_installer.sh -q -dir \"$INSTALL_DIR/burpsuite\""
-TOOL_BIN[burpsuite]="burpsuite"
+TOOL_SRC[burpsuite]="burpsuite/burpsuite"
+TOOL_LINK[burpsuite]="burpsuite"
 TOOL_CATEGORY[burpsuite]="web"
 
 TOOL_URL[spiderfoot]="https://github.com/smudges/SpiderFoot/releases/download/v4.0.3/spiderfoot-4.0.3-linux-x86_64.tar.gz"
 TOOL_INSTALL[spiderfoot]="tar -xzf /tmp/spiderfoot.tar.gz -C \"$INSTALL_DIR\" && chmod +x \"$INSTALL_DIR/spiderfoot-4.0.3/sf.py\""
-TOOL_BIN[spiderfoot]="spiderfoot"
+TOOL_SRC[spiderfoot]="spiderfoot-4.0.3/sf.py"
+TOOL_LINK[spiderfoot]="spiderfoot"
 TOOL_CATEGORY[spiderfoot]="info-gathering"
 
 TOOL_URL[metasploit]="https://github.com/rapid7/metasploit-framework/archive/refs/tags/v6.4.34.tar.gz"
 TOOL_INSTALL[metasploit]="tar -xzf /tmp/metasploit.tar.gz -C \"$INSTALL_DIR\" && cd \"$INSTALL_DIR/metasploit-framework-6.4.34\" && bundle install --without development test -j4"
-TOOL_BIN[metasploit]="msfconsole"
+TOOL_SRC[metasploit]="metasploit-framework-6.4.34/msfconsole"
+TOOL_LINK[metasploit]="msfconsole"
 TOOL_CATEGORY[metasploit]="exploitation"
 
 TOOL_URL[wpscan]="https://github.com/wpscanteam/wpscan/archive/refs/tags/v3.8.26.tar.gz"
 TOOL_INSTALL[wpscan]="tar -xzf /tmp/wpscan.tar.gz -C \"$INSTALL_DIR\" && cd \"$INSTALL_DIR/wpscan-3.8.26\" && bundle install --without development test -j4"
-TOOL_BIN[wpscan]="wpscan"
+TOOL_SRC[wpscan]="wpscan-3.8.26/wpscan"
+TOOL_LINK[wpscan]="wpscan"
 TOOL_CATEGORY[wpscan]="web"
 
 TOOL_URL[sherlock]="https://github.com/sherlock-project/sherlock/archive/refs/tags/v3.8.0.tar.gz"
 TOOL_INSTALL[sherlock]="tar -xzf /tmp/sherlock.tar.gz -C \"$INSTALL_DIR\" && cd \"$INSTALL_DIR/sherlock-3.8.0\" && pip3 install -r requirements.txt --break-system-packages"
-TOOL_BIN[sherlock]="sherlock"
+TOOL_SRC[sherlock]="sherlock-3.8.0/sherlock/sherlock.py"
+TOOL_LINK[sherlock]="sherlock"
 TOOL_CATEGORY[sherlock]="social-engineering"
 
 TOOL_URL[maigret]="https://github.com/soxoj/maigret/archive/refs/tags/v0.82.0.tar.gz"
 TOOL_INSTALL[maigret]="tar -xzf /tmp/maigret.tar.gz -C \"$INSTALL_DIR\" && cd \"$INSTALL_DIR/maigret-0.82.0\" && pip3 install -e . --break-system-packages"
-TOOL_BIN[maigret]="maigret"
+TOOL_SRC[maigret]=""
+TOOL_LINK[maigret]="maigret"
 TOOL_CATEGORY[maigret]="info-gathering"
 
 TOOL_URL[sublist3r]="https://github.com/aboul3la/Sublist3r/archive/refs/tags/v1.1.tar.gz"
 TOOL_INSTALL[sublist3r]="tar -xzf /tmp/sublist3r.tar.gz -C \"$INSTALL_DIR\" && cd \"$INSTALL_DIR/Sublist3r-1.1\" && pip3 install -r requirements.txt --break-system-packages"
-TOOL_BIN[sublist3r]="sublist3r"
+TOOL_SRC[sublist3r]="Sublist3r-1.1/sublist3r.py"
+TOOL_LINK[sublist3r]="sublist3r"
 TOOL_CATEGORY[sublist3r]="social-engineering"
 
 TOOL_URL[shodan]="https://github.com/shodan/shodan-cli/archive/refs/tags/v1.10.0.tar.gz"
 TOOL_INSTALL[shodan]="tar -xzf /tmp/shodan.tar.gz -C \"$INSTALL_DIR\" && cd \"$INSTALL_DIR/shodan-cli-1.10.0\" && pip3 install -e . --break-system-packages"
-TOOL_BIN[shodan]="shodan"
+TOOL_SRC[shodan]=""
+TOOL_LINK[shodan]="shodan"
 TOOL_CATEGORY[shodan]="vuln-analysis"
 
 # --------------------------------------------------------------------------- #
@@ -198,11 +208,12 @@ install_tool() {
         return 1
     fi
 
-    # Create symlink if binary name is defined
-    local bin="${TOOL_BIN[$name]:-}"
-    if [[ -n "$bin" && -f "$INSTALL_DIR/$bin" ]]; then
-        ln -sf "$INSTALL_DIR/$bin" "$BIN_DIR/$bin"
-        log "Symlinked $bin -> $BIN_DIR/$bin"
+    # Create symlink if source binary path is defined
+    local src="${TOOL_SRC[$name]:-}"
+    local link="${TOOL_LINK[$name]:-}"
+    if [[ -n "$src" && -n "$link" && -f "$INSTALL_DIR/$src" ]]; then
+        ln -sf "$INSTALL_DIR/$src" "$BIN_DIR/$link"
+        log "Symlinked $link -> $BIN_DIR/$link"
     fi
 
     rm -f "$tmp"

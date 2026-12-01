@@ -25,7 +25,7 @@ import subprocess
 import os
 import re
 import sys
-import random
+import secrets
 
 
 # ---------------------------------------------------------------------------
@@ -78,8 +78,8 @@ def generate_random_mac():
     """Generate a random MAC address (locally administered, unicast)."""
     # First byte: locally administered (bit 1 = 1), unicast (bit 0 = 0)
     # So first byte should be 0x02, 0x06, 0x0a, 0x0e, etc.
-    first = random.choice([0x02, 0x06, 0x0a, 0x0e])
-    mac = [first] + [random.randint(0x00, 0xFF) for _ in range(5)]
+    first = secrets.choice([0x02, 0x06, 0x0a, 0x0e])
+    mac = [first] + [secrets.randbelow(256) for _ in range(5)]
     return ":".join(f"{b:02x}" for b in mac)
 
 

@@ -21,6 +21,7 @@
 import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, GLib
+import shlex
 import subprocess
 import os
 import signal
@@ -37,11 +38,12 @@ import re
 PID_FILE = "/run/phantomos-usb-kill-switch.pid"
 LOCK_CMD = "dm-tool lock"  # XFCE/LightDM screen lock
 POWEROFF_CMD = "systemctl poweroff"
+SUSPEND_CMD = "systemctl suspend"
 
 def run_cmd(cmd, timeout=10):
     try:
         p = subprocess.run(
-            cmd if isinstance(cmd, list) else cmd.split(),
+            cmd if isinstance(cmd, list) else shlex.split(cmd),
             capture_output=True, text=True, timeout=timeout,
         )
         return p.returncode, p.stdout.strip(), p.stderr.strip()

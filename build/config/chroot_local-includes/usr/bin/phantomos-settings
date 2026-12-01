@@ -379,7 +379,7 @@ class PhantomOSSettings(Gtk.Window):
 
         if response == Gtk.ResponseType.YES:
             # polkit authorization is handled by systemctl/pkexec
-            subprocess.Popen(shlex.split(cmd))
+            subprocess.run(shlex.split(cmd), check=True)
             Gtk.main_quit()
 
 

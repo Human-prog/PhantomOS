@@ -35,6 +35,7 @@ import threading
 
 PID_FILE = "/run/phantomos-usb-kill-switch.pid"
 LOCK_CMD = "dm-tool lock"  # XFCE/LightDM screen lock
+SUSPEND_CMD = ["systemctl", "suspend"]
 POWEROFF_CMD = "systemctl poweroff"
 
 def run_cmd(cmd, timeout=10):

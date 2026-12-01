@@ -23,7 +23,7 @@ import shlex
 def run_cmd(cmd):
     """Run a command and return (returncode, stdout, stderr)."""
     try:
-        p = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=10)
+        p = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=10, check=True)
         return p.returncode, p.stdout.strip(), p.stderr.strip()
     except Exception as e:
         return -1, "", str(e)
@@ -75,8 +75,6 @@ def get_boot_device():
     return None
 
 
-def get_luks_partitions():
-    """List LUKS partitions on available block devices."""
 def get_luks_partitions():
     """List LUKS partitions on available block devices."""
     rc1, out1, _ = run_cmd(["cryptsetup", "isLuks", "/dev/sda"])
@@ -405,7 +403,7 @@ class PersistenceSetupDialog(Gtk.Dialog):
                     "--dirs", dirs_arg,
                     "--yes",
                 ]
-                subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+                subprocess.run(cmd, capture_output=True, text=True, timeout=300, check=True)
                 info = Gtk.MessageDialog(
                     parent=self, flags=0,
                     message_type=Gtk.MessageType.INFO,

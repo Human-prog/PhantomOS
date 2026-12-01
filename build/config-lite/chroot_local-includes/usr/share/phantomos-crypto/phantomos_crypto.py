@@ -23,7 +23,7 @@ import json
 import secrets
 
 # PBKDF2 iteration count — established security baseline
-PBKDF2_ITERATIONS = 100000
+PBKDF2_ITERATIONS = 600000
 SALT_LENGTH = 16  # bytes
 HASH_LENGTH = 32  # bytes (SHA-256 output)
 
@@ -119,7 +119,7 @@ def hash_file(filepath: str, salt: bytes = None) -> str:
     salt_b64 = base64.b64encode(salt).decode("ascii")
     hash_b64 = base64.b64encode(h.digest()).decode("ascii")
 
-    return f"sha256$salt_b64${hash_b64}".replace("salt_b64", salt_b64)
+    return f"sha256${salt_b64}${hash_b64}"
 
 
 def verify_file_hash(filepath: str, stored_hash: str) -> bool:

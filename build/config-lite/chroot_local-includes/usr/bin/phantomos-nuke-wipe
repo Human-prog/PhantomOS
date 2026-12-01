@@ -214,7 +214,7 @@ def main():
     # 3. Sync and power off
     run_cmd("sync")
     time.sleep(2)
-    subprocess.run(["systemctl", "poweroff"], check=False)
+    subprocess.run(["systemctl", "poweroff"], check=True)
 
 
 if __name__ == "__main__":

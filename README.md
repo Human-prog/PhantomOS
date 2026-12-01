@@ -128,4 +128,4 @@ See `docs/development-guide.md` for the full development workflow.
 
 ## License
 
-See LICENSE (to be added).
+MIT License - see the LICENSE file for details.

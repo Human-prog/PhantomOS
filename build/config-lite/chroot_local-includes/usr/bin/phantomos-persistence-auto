@@ -482,7 +482,9 @@ class PersistenceWizard(Gtk.Window):
 
         # Step 3: Create filesystem
         self.status.set_markup("<span color='orange'>Creating filesystem...</span>")
-        rc, out, err = run_cmd("mkfs.ext4 /dev/mapper/phantomos-persistence", timeout=60)
+        rc, out, err = run_cmd(
+            ["mkfs.ext4", "/dev/mapper/phantomos-persistence"], timeout=60
+        )
         if rc != 0:
             self._show_error(f"mkfs.ext4 failed: {err}")
             return
@@ -508,7 +510,7 @@ class PersistenceWizard(Gtk.Window):
         run_cmd(["umount", mnt])
 
         # Step 5: Close LUKS
-        run_cmd("cryptsetup close phantomos-persistence")
+        run_cmd(["cryptsetup", "close", "phantomos-persistence"])
 
         # Step 6: Add 'persistent' to GRUB
         self._add_persistent_boot_param()

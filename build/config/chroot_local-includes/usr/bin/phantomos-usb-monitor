@@ -294,7 +294,7 @@ class UsbMonitorWindow(Gtk.Window):
         if response == Gtk.ResponseType.OK:
             # Safe shutdown
             self._log("Initiating safe shutdown")
-            subprocess.run(["systemctl", "poweroff"], check=False)
+            subprocess.run(["systemctl", "poweroff"], check=True)
 
     # ------------------------------------------------------------------
     # Monitoring loop (polling fallback)
